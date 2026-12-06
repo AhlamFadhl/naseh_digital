@@ -1,0 +1,80 @@
+import 'package:equatable/equatable.dart';
+
+class ChatReply extends Equatable {
+  const ChatReply({
+    required this.id,
+    required this.text,
+    required this.userId,
+    required this.consultationId,
+    this.consultantId = 0,
+    this.imagePaths = const [],
+    this.isFromConsultant = false,
+    this.sentAt,
+    this.isSending = false,
+  });
+
+  final int id;
+  final String text;
+  final int userId;
+  final int consultationId;
+  final int consultantId;
+  final List<String> imagePaths;
+  final bool isFromConsultant;
+  final String? sentAt;
+  final bool isSending;
+
+  @override
+  List<Object?> get props => [
+        id,
+        text,
+        userId,
+        consultationId,
+        consultantId,
+        imagePaths,
+        isFromConsultant,
+        sentAt,
+        isSending,
+      ];
+}
+
+/// Data needed to send a new reply.
+class NewReply extends Equatable {
+  const NewReply({
+    required this.consultationId,
+    required this.consultantId,
+    required this.userId,
+    required this.text,
+    this.imageFilePaths = const [],
+  });
+
+  final int consultationId;
+  final int consultantId;
+  final int userId;
+  final String text;
+  final List<String> imageFilePaths;
+
+  @override
+  List<Object?> get props =>
+      [consultationId, consultantId, userId, text, imageFilePaths];
+}
+
+/// Data needed to open a new consultation.
+class NewConsultation extends Equatable {
+  const NewConsultation({
+    required this.userId,
+    required this.categoryId,
+    required this.title,
+    required this.content,
+    this.imageFilePaths = const [],
+  });
+
+  final int userId;
+  final int categoryId;
+  final String title;
+  final String content;
+  final List<String> imageFilePaths;
+
+  @override
+  List<Object?> get props =>
+      [userId, categoryId, title, content, imageFilePaths];
+}
