@@ -56,11 +56,12 @@ class ChatDetailsCubit extends Cubit<ChatDetailsState> {
   /// Returns `true` when the reply was sent (so the page can clear its input).
   Future<bool> sendReply(String text) async {
     if (state.isSending) return false;
-    if (text.trim().isEmpty) {
+    final attachments = List<String>.from(state.attachments);
+    if (text.trim().isEmpty && attachments.isEmpty) {
       emit(state.copyWith(notice: _error(const ValidationFailure('الرجاء إدخال رد'))));
       return false;
     }
-    final pending = _optimisticReply(text);
+    final pending = _optimisticReply(text, attachments);
     emit(state.copyWith(
       isSending: true,
       replies: [...state.replies, pending],
@@ -68,7 +69,7 @@ class ChatDetailsCubit extends Cubit<ChatDetailsState> {
     final result = await _sendReply(
       consultation: state.consultation,
       text: text,
-      imageFilePaths: state.attachments,
+      imageFilePaths: attachments,
     );
     return result.fold(
       onSuccess: (_) => _onReplySent(),
@@ -116,6 +117,12 @@ class ChatDetailsCubit extends Cubit<ChatDetailsState> {
     emit(state.copyWith(attachments: [...state.attachments, path]));
   }
 
+  Future<void> addFileAttachment() async {
+    final path = await _mediaPicker.pickFile();
+    if (path == null) return;
+    emit(state.copyWith(attachments: [...state.attachments, path]));
+  }
+
   void removeAttachment(int index) {
     if (index < 0 || index >= state.attachments.length) return;
     emit(state.copyWith(attachments: [...state.attachments]..removeAt(index)));
@@ -129,13 +136,14 @@ class ChatDetailsCubit extends Cubit<ChatDetailsState> {
     );
   }
 
-  ChatReply _optimisticReply(String text) {
+  ChatReply _optimisticReply(String text, List<String> localAttachments) {
     return ChatReply(
       id: 0,
       text: text,
       userId: state.consultation.userId,
       consultationId: state.consultation.id,
       consultantId: state.consultation.consultantId,
+      localAttachmentPaths: localAttachments,
       sentAt: DateTime.now().toString(),
       isSending: true,
     );

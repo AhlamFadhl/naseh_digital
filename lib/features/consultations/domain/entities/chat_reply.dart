@@ -8,6 +8,7 @@ class ChatReply extends Equatable {
     required this.consultationId,
     this.consultantId = 0,
     this.imagePaths = const [],
+    this.localAttachmentPaths = const [],
     this.isFromConsultant = false,
     this.sentAt,
     this.isSending = false,
@@ -19,6 +20,7 @@ class ChatReply extends Equatable {
   final int consultationId;
   final int consultantId;
   final List<String> imagePaths;
+  final List<String> localAttachmentPaths;
   final bool isFromConsultant;
   final String? sentAt;
   final bool isSending;
@@ -31,6 +33,7 @@ class ChatReply extends Equatable {
         consultationId,
         consultantId,
         imagePaths,
+        localAttachmentPaths,
         isFromConsultant,
         sentAt,
         isSending,

@@ -17,11 +17,11 @@ class RegisterCubit extends Cubit<RegisterState> {
     required RegisterUserUseCase registerUser,
     required GoogleAuthStrategy googleStrategy,
     required LocationLookupService lookup,
-  })  : _checkEmailAvailability = checkEmailAvailability,
-        _registerUser = registerUser,
-        _googleStrategy = googleStrategy,
-        _lookup = lookup,
-        super(const RegisterState());
+  }) : _checkEmailAvailability = checkEmailAvailability,
+       _registerUser = registerUser,
+       _googleStrategy = googleStrategy,
+       _lookup = lookup,
+       super(const RegisterState());
 
   final CheckEmailAvailabilityUseCase _checkEmailAvailability;
   final RegisterUserUseCase _registerUser;
@@ -33,12 +33,14 @@ class RegisterCubit extends Cubit<RegisterState> {
     required String username,
     required String password,
   }) {
-    emit(state.copyWith(
-      email: email,
-      username: username,
-      password: password,
-      provider: platformProvider,
-    ));
+    emit(
+      state.copyWith(
+        email: email,
+        username: username,
+        password: password,
+        provider: platformProvider,
+      ),
+    );
     return _verifyEmail(email);
   }
 
@@ -47,12 +49,14 @@ class RegisterCubit extends Cubit<RegisterState> {
     final account = await _googleStrategy.acquireGoogleAccount();
     switch (account) {
       case Success(:final data):
-        emit(state.copyWith(
-          email: data.email,
-          username: data.displayName,
-          password: '',
-          provider: googleProvider,
-        ));
+        emit(
+          state.copyWith(
+            email: data.email,
+            username: data.displayName,
+            password: '',
+            provider: googleProvider,
+          ),
+        );
         await _verifyEmail(data.email);
       case FailureResult(:final failure):
         emit(state.copyWith(status: RegisterStatus.failure, failure: failure));
@@ -66,18 +70,22 @@ class RegisterCubit extends Cubit<RegisterState> {
   void selectCity(String name) {
     final city = _lookup.findCityByName(name);
     if (city == null || city == state.city) return;
-    emit(state.copyWith(
-      city: city,
-      directorates: _lookup.directoratesForCity(city.id),
-      clearDirectorate: true,
-    ));
+    emit(
+      state.copyWith(
+        city: city,
+        directorates: _lookup.directoratesForCity(city.id),
+        clearDirectorate: true,
+      ),
+    );
   }
 
   void selectDirectorate(String name) {
     final cityId = state.city?.id;
-    emit(state.copyWith(
-      directorate: _lookup.findDirectorateByName(name, cityId: cityId),
-    ));
+    emit(
+      state.copyWith(
+        directorate: _lookup.findDirectorateByName(name, cityId: cityId),
+      ),
+    );
   }
 
   void selectProjectAge(String title) {
@@ -95,10 +103,12 @@ class RegisterCubit extends Cubit<RegisterState> {
   }) async {
     if (state.isSubmitting) return;
     if (!state.hasCompleteProjectSelection) {
-      emit(state.copyWith(
-        status: RegisterStatus.failure,
-        failure: const ValidationFailure('Ø£ÙƒÙ…Ù„ Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ù…Ø´Ø±ÙˆØ¹'),
-      ));
+      emit(
+        state.copyWith(
+          status: RegisterStatus.failure,
+          failure: const ValidationFailure('أكمل بيانات المشروع'),
+        ),
+      );
       return;
     }
     emit(state.copyWith(status: RegisterStatus.submitting));
@@ -111,12 +121,16 @@ class RegisterCubit extends Cubit<RegisterState> {
   Future<void> _verifyEmail(String email) async {
     emit(state.copyWith(status: RegisterStatus.checkingEmail));
     final result = await _checkEmailAvailability(email);
-    emit(result.fold(
-      onSuccess: (_) =>
-          state.copyWith(status: RegisterStatus.emailAvailable),
-      onFailure: (failure) =>
-          state.copyWith(status: RegisterStatus.failure, failure: failure),
-    ));
+    emit(
+      result.fold(
+        onSuccess: (_) => state.copyWith(status: RegisterStatus.emailAvailable),
+        onFailure:
+            (failure) => state.copyWith(
+              status: RegisterStatus.failure,
+              failure: failure,
+            ),
+      ),
+    );
   }
 
   RegisterParams _buildParams(String owner, String name, String idea) {
@@ -141,8 +155,9 @@ class RegisterCubit extends Cubit<RegisterState> {
   RegisterState _stateFromResult(Result<User> result) {
     return result.fold(
       onSuccess: (_) => state.copyWith(status: RegisterStatus.success),
-      onFailure: (failure) =>
-          state.copyWith(status: RegisterStatus.failure, failure: failure),
+      onFailure:
+          (failure) =>
+              state.copyWith(status: RegisterStatus.failure, failure: failure),
     );
   }
 }

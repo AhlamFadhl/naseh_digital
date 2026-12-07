@@ -57,6 +57,10 @@ void main() {
     consultantId: 0,
   );
 
+  setUpAll(() {
+    registerFallbackValue(unassignedConsultation);
+  });
+
   setUp(() {
     getReplies = _MockGetReplies();
     markRead = _MockMarkRead();
@@ -109,6 +113,93 @@ void main() {
           verify(() => getReplies(unassignedConsultation)).called(2);
         },
       );
+    });
+
+    group('given attachments are selected', () {
+      test(
+        'should add a device file attachment and send without text',
+        () async {
+          const filePath = '/tmp/report.pdf';
+          when(() => mediaPicker.pickFile()).thenAnswer((_) async => filePath);
+          when(() => getReplies(unassignedConsultation)).thenAnswer(
+            (_) async => const Success([questionReply]),
+          );
+          when(
+            () => sendReply(
+              consultation: unassignedConsultation,
+              text: '',
+              imageFilePaths: const [filePath],
+            ),
+          ).thenAnswer((_) async => const Success(null));
+
+          final cubit = buildCubit(unassignedConsultation);
+          addTearDown(cubit.close);
+
+          await cubit.addFileAttachment();
+          expect(cubit.state.attachments, [filePath]);
+
+          final sent = await cubit.sendReply('');
+          await Future<void>.delayed(Duration.zero);
+
+          expect(sent, isTrue);
+          expect(cubit.state.attachments, isEmpty);
+          verify(
+            () => sendReply(
+              consultation: unassignedConsultation,
+              text: '',
+              imageFilePaths: const [filePath],
+            ),
+          ).called(1);
+        },
+      );
+
+      test(
+        'should send attachments together with text',
+        () async {
+          const imagePath = '/tmp/photo.jpg';
+          when(() => mediaPicker.pickImage(MediaSource.camera))
+              .thenAnswer((_) async => imagePath);
+          when(() => getReplies(unassignedConsultation)).thenAnswer(
+            (_) async => const Success([questionReply]),
+          );
+          when(
+            () => sendReply(
+              consultation: unassignedConsultation,
+              text: 'مع صورة',
+              imageFilePaths: const [imagePath],
+            ),
+          ).thenAnswer((_) async => const Success(null));
+
+          final cubit = buildCubit(unassignedConsultation);
+          addTearDown(cubit.close);
+
+          await cubit.addAttachment(MediaSource.camera);
+          final sent = await cubit.sendReply('مع صورة');
+          await Future<void>.delayed(Duration.zero);
+
+          expect(sent, isTrue);
+          expect(cubit.state.attachments, isEmpty);
+        },
+      );
+    });
+
+    group('given neither text nor attachments are provided', () {
+      test('should reject with validation notice', () async {
+        final cubit = buildCubit(unassignedConsultation);
+        addTearDown(cubit.close);
+
+        final sent = await cubit.sendReply('   ');
+
+        expect(sent, isFalse);
+        expect(cubit.state.notice, isNotNull);
+        verifyNever(
+          () => sendReply(
+            consultation: any(named: 'consultation'),
+            text: any(named: 'text'),
+            imageFilePaths: any(named: 'imageFilePaths'),
+          ),
+        );
+      });
     });
   });
 }

@@ -8,7 +8,6 @@ import 'package:naseh_digital/features/consultations/domain/entities/consultatio
 import 'package:naseh_digital/features/consultations/presentation/cubits/chat_details_cubit.dart';
 import 'package:naseh_digital/features/consultations/presentation/cubits/chat_details_state.dart';
 import 'package:naseh_digital/features/consultations/presentation/widgets/chat_app_bar.dart';
-import 'package:naseh_digital/features/consultations/presentation/widgets/chat_attachments_grid.dart';
 import 'package:naseh_digital/features/consultations/presentation/widgets/chat_input_bar.dart';
 import 'package:naseh_digital/features/consultations/presentation/widgets/message_bubble.dart';
 import 'package:naseh_digital/features/consultations/presentation/widgets/rating_dialog.dart';
@@ -133,13 +132,10 @@ class _ChatDetailsViewState extends State<_ChatDetailsView> {
             padding: EdgeInsets.symmetric(vertical: 10),
             child: Center(child: CircularProgressIndicator()),
           ),
-        if (state.attachments.isNotEmpty && state.consultation.hasConsultant)
-          ChatAttachmentsGrid(
-            filePaths: state.attachments,
-            onRemove: cubit.removeAttachment,
-          ),
-        if (state.canReply) _inputBar(cubit),
-        const SizedBox(height: 20),
+        if (state.canReply)
+          _inputBar(cubit, state)
+        else
+          const SizedBox(height: 20),
       ],
     );
   }
@@ -156,12 +152,16 @@ class _ChatDetailsViewState extends State<_ChatDetailsView> {
     );
   }
 
-  Widget _inputBar(ChatDetailsCubit cubit) {
+  Widget _inputBar(ChatDetailsCubit cubit, ChatDetailsState state) {
     return ChatInputBar(
       controller: _messageController,
+      isSending: state.isSending,
+      attachments: state.attachments,
       onSend: () => _send(cubit),
       onPickCamera: () => cubit.addAttachment(MediaSource.camera),
       onPickGallery: () => cubit.addAttachment(MediaSource.gallery),
+      onPickFile: cubit.addFileAttachment,
+      onRemoveAttachment: cubit.removeAttachment,
     );
   }
 

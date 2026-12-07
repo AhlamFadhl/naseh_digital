@@ -3,23 +3,21 @@ class AppConfig {
   const AppConfig({
     required this.domainName,
     required this.baseUrl,
-    this.appVersion = '1.4.3',
+    this.appVersion = '1.4.4',
     this.onlineVersion = 1,
     this.googleClientId = _defaultGoogleClientId,
     this.googleServerClientId = _defaultGoogleServerClientId,
   });
 
   static const String defaultDomain = 'https://naseh-digital.com';
-  static const String defaultBaseUrl = '$defaultDomain/naseh/m3/';
+  static const String defaultBaseUrl = '$defaultDomain/api/';
   static const String _defaultGoogleClientId =
       '592797921749-ahf51bgh3geefcj79heijfimscgecvte.apps.googleusercontent.com';
   static const String _defaultGoogleServerClientId =
       '592797921749-13pbivaqgckavcbuc3b7puqcoecjbf3g.apps.googleusercontent.com';
 
-  factory AppConfig.defaults() => const AppConfig(
-        domainName: defaultDomain,
-        baseUrl: defaultBaseUrl,
-      );
+  factory AppConfig.defaults() =>
+      const AppConfig(domainName: defaultDomain, baseUrl: defaultBaseUrl);
 
   final String domainName;
   final String baseUrl;

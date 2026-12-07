@@ -76,8 +76,9 @@ abstract final class AppRouter {
 
   static StatefulShellRoute _mainShellRoute() {
     return StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) =>
-          MainShellPage(navigationShell: navigationShell),
+      builder:
+          (context, state, navigationShell) =>
+              MainShellPage(navigationShell: navigationShell),
       branches: [
         _branch([
           _route(RouteNames.home, (c, s) => const HomePage()),
@@ -93,10 +94,6 @@ abstract final class AppRouter {
         ]),
         _branch([
           _route(RouteNames.chatsList, (c, s) => const ChatsListPage()),
-          _route(
-            RouteNames.chat,
-            (c, s) => ChatDetailsPage(consultation: s.extra as Consultation),
-          ),
         ]),
         _branch([
           _route(RouteNames.account, (c, s) => const AccountPage()),
@@ -117,71 +114,65 @@ abstract final class AppRouter {
   }
 
   static List<GoRoute> _authRoutes() => [
-        GoRoute(
-          path: RouteNames.firstPath,
-          builder: (context, state) => const FirstPage(),
-        ),
-        _route(RouteNames.login, (context, state) => const LoginPage()),
-        _route(RouteNames.register, (context, state) => const RegisterPage()),
-        _route(
-          RouteNames.createProject,
-          (context, state) => const ProjectSetupPage(),
-        ),
-        _route(
-          RouteNames.enterEmail,
-          (context, state) => const EnterEmailPage(),
-        ),
-        _route(
-          RouteNames.verificationCode,
-          (context, state) =>
-              VerificationCodePage(email: state.extra as String),
-        ),
-        _route(
-          RouteNames.newPassword,
-          (context, state) => NewPasswordPage(email: state.extra as String),
-        ),
-      ];
+    GoRoute(
+      path: RouteNames.firstPath,
+      builder: (context, state) => const FirstPage(),
+    ),
+    _route(RouteNames.login, (context, state) => const LoginPage()),
+    _route(RouteNames.register, (context, state) => const RegisterPage()),
+    _route(
+      RouteNames.createProject,
+      (context, state) => const ProjectSetupPage(),
+    ),
+    _route(RouteNames.enterEmail, (context, state) => const EnterEmailPage()),
+    _route(
+      RouteNames.verificationCode,
+      (context, state) => VerificationCodePage(email: state.extra as String),
+    ),
+    _route(
+      RouteNames.newPassword,
+      (context, state) => NewPasswordPage(email: state.extra as String),
+    ),
+  ];
 
   static List<GoRoute> _evaluationRoutes() => [
-        _route(RouteNames.evaluation, (c, s) => const EvaluationStartPage()),
-        _route(
-          RouteNames.evaluationQuestion,
-          (c, s) => const EvaluationQuestionPage(),
-        ),
-        _route(
-          RouteNames.evaluationFinish,
-          (c, s) => EvaluationFinishPage(
-            groupId: int.tryParse(s.pathParameters['grpNo'] ?? '') ?? 0,
-            groupName: s.pathParameters['title'] ?? '',
-          ),
-          path: '/evaluation_finish/:grpNo/:title',
-        ),
-        _route(
-          RouteNames.evaluationResult,
-          (c, s) => const EvaluationResultPage(),
-        ),
-        _route(
-          RouteNames.evaluationProgress,
-          (c, s) => const EvaluationProgressPage(),
-        ),
-      ];
+    _route(RouteNames.evaluation, (c, s) => const EvaluationStartPage()),
+    _route(
+      RouteNames.evaluationQuestion,
+      (c, s) => const EvaluationQuestionPage(),
+    ),
+    _route(
+      RouteNames.evaluationFinish,
+      (c, s) => EvaluationFinishPage(
+        groupId: int.tryParse(s.pathParameters['grpNo'] ?? '') ?? 0,
+        groupName: s.pathParameters['title'] ?? '',
+      ),
+      path: '/evaluation_finish/:grpNo/:title',
+    ),
+    _route(RouteNames.evaluationResult, (c, s) => const EvaluationResultPage()),
+    _route(
+      RouteNames.evaluationProgress,
+      (c, s) => const EvaluationProgressPage(),
+    ),
+  ];
 
   static List<GoRoute> _fullScreenRoutes() => [
-        _route(
-          RouteNames.categories,
-          (c, s) => CategoriesPage(categories: _extraAs<List<Category>>(s)),
-        ),
-        _route(
-          RouteNames.askConsultation,
-          (c, s) => AskConsultationPage(category: s.extra as Category),
-        ),
-        _route(
-          RouteNames.sentQuestion,
-          (c, s) => const ConsultationSentPage(),
-        ),
-        _route(RouteNames.contact, (c, s) => const ContactPage()),
-        _route(RouteNames.faq, (c, s) => FAQPage()),
-      ];
+    _route(
+      RouteNames.categories,
+      (c, s) => CategoriesPage(categories: _extraAs<List<Category>>(s)),
+    ),
+    _route(
+      RouteNames.askConsultation,
+      (c, s) => AskConsultationPage(category: s.extra as Category),
+    ),
+    _route(RouteNames.sentQuestion, (c, s) => const ConsultationSentPage()),
+    _route(
+      RouteNames.chat,
+      (c, s) => ChatDetailsPage(consultation: s.extra as Consultation),
+    ),
+    _route(RouteNames.contact, (c, s) => const ContactPage()),
+    _route(RouteNames.faq, (c, s) => FAQPage()),
+  ];
 
   /// Returns `state.extra` when it has type [T], otherwise `null`.
   static T? _extraAs<T>(GoRouterState state) {

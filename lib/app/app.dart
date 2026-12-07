@@ -36,7 +36,7 @@ class _NasehAppState extends State<NasehApp> {
     return MultiBlocProvider(
       providers: _providers(),
       child: MaterialApp.router(
-        title: 'Ù†Ø§ØµØ­ Ø§Ù„Ø±Ù‚Ù…ÙŠ',
+        title: 'ناصح الرقمي',
         theme: lightTheme,
         debugShowCheckedModeBanner: false,
         routerConfig: _router,

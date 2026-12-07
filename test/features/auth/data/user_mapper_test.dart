@@ -70,7 +70,7 @@ void main() {
     expect(map['prj_woner'], 'O');
     expect(map['prj_type'], 2);
     expect(map['fb_token'], 'tok');
-    expect(map['ver_no'], '1.4.3');
+    expect(map['ver_no'], '1.4.4');
   });
 
   test('toLoginRequest builds the backend payload', () {

@@ -20,7 +20,7 @@ class SendChatReplyUseCase {
     if (userId == null) {
       return Future.value(const FailureResult(UnauthorizedFailure()));
     }
-    if (text.trim().isEmpty) {
+    if (text.trim().isEmpty && imageFilePaths.isEmpty) {
       return Future.value(const FailureResult(ValidationFailure('الرجاء إدخال رد')));
     }
     return _repository.sendReply(

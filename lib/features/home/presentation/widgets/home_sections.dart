@@ -142,10 +142,7 @@ class HomeBanner extends StatelessWidget {
                 color: Colors.white,
               ),
               const SizedBox(height: 8),
-              MyText(
-                ' نحو مشروع أقوى وأكثر استقرارًا',
-                color: Colors.white,
-              ),
+              MyText(' نحو مشروع أقوى وأكثر استقرارًا', color: Colors.white),
             ],
           ),
         ),
@@ -190,8 +187,8 @@ class CategoriesSection extends StatelessWidget {
       children: [
         _SectionHeader(
           title: 'المجموعات',
-          onMore: () =>
-              context.pushNamed(RouteNames.categories, extra: categories),
+          onMore:
+              () => context.pushNamed(RouteNames.categories, extra: categories),
         ),
         SizedBox(
           height: 100,
@@ -200,11 +197,12 @@ class CategoriesSection extends StatelessWidget {
             shrinkWrap: true,
             itemCount: categories.length,
             separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (_, i) => SizedBox(
-              width: 95,
-              height: 89,
-              child: CategoryCard(category: categories[i], isSmall: true),
-            ),
+            itemBuilder:
+                (_, i) => SizedBox(
+                  width: 95,
+                  height: 89,
+                  child: CategoryCard(category: categories[i], isSmall: true),
+                ),
           ),
         ),
       ],
@@ -230,9 +228,10 @@ class FeaturedAdvisorsSection extends StatelessWidget {
       children: [
         _SectionHeader(
           title: 'أبرز الاستشاريين',
-          onMore: hasMore
-              ? () => context.pushNamed(RouteNames.advisors, extra: all)
-              : null,
+          onMore:
+              hasMore
+                  ? () => context.pushNamed(RouteNames.advisors, extra: all)
+                  : null,
         ),
         Container(
           height: featured.length == 1 ? 150 : 200,
@@ -242,9 +241,11 @@ class FeaturedAdvisorsSection extends StatelessWidget {
             shrinkWrap: true,
             itemCount: featured.length,
             separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (_, i) => featured.length == 1
-                ? AdvisorWideCard(consultant: featured[i])
-                : AdvisorCard(consultant: featured[i]),
+            itemBuilder:
+                (_, i) =>
+                    featured.length == 1
+                        ? AdvisorWideCard(consultant: featured[i])
+                        : AdvisorCard(consultant: featured[i]),
           ),
         ),
       ],
