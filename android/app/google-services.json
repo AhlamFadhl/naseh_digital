@@ -1,36 +1,26 @@
 {
   "project_info": {
-    "project_number": "592797921749",
-    "project_id": "naseh-digital-project",
-    "storage_bucket": "naseh-digital-project.firebasestorage.app"
+    "project_number": "975531397320",
+    "project_id": "naseh-digital-a7c45",
+    "storage_bucket": "naseh-digital-a7c45.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:592797921749:android:2616b6f61f8c3d59b34d5c",
+        "mobilesdk_app_id": "1:975531397320:android:8c273497eec54cb32cd5fd",
         "android_client_info": {
           "package_name": "com.almuflehi.naseh_digital"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "592797921749-13pbivaqgckavcbuc3b7puqcoecjbf3g.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDZGXp8UuA9KzKAttzPxCNcxvz3WYMljYI"
+          "current_key": "AIzaSyA9p0q4q6B0f_0qRFotnF4E7IiwhS7TqQo"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "592797921749-13pbivaqgckavcbuc3b7puqcoecjbf3g.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     }
