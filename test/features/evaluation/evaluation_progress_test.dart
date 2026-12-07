@@ -49,17 +49,20 @@ final _questions = [
   _q(5, 2, 2, answer: answerYes),
 ];
 
-EvaluationCubit _buildCubit(List<EvaluationQuestion> questions) {
+EvaluationCubit _buildCubit(
+  List<EvaluationQuestion> questions, {
+  _MockSave? save,
+}) {
   final load = _MockLoad();
-  final save = _MockSave();
+  final saveMock = save ?? _MockSave();
   when(() => load()).thenAnswer((_) async => Success(questions));
-  when(() => save(
+  when(() => saveMock(
         questionId: any(named: 'questionId'),
         answer: any(named: 'answer'),
       )).thenAnswer((_) async {});
   return EvaluationCubit(
     loadQuestions: load,
-    saveDraft: save,
+    saveDraft: saveMock,
     submitEvaluation: _MockSubmit(),
     getResults: _MockResults(),
   );
@@ -147,15 +150,40 @@ void main() {
 
   group('when the user presses next', () {
     group('given the current question was never touched', () {
-      test('should mark it answered with the shown choice', () async {
-        final cubit = _buildCubit([_q(1, 1, 1), _q(2, 2, 1)]);
+      test('should advance while leaving it unanswered and unsaved', () async {
+        final save = _MockSave();
+        final cubit = _buildCubit([_q(1, 1, 1), _q(2, 2, 1)], save: save);
         addTearDown(cubit.close);
         await cubit.ensureLoaded();
 
         await cubit.next();
 
+        expect(cubit.state.index, 1);
+        expect(cubit.state.questions.first.isAnswered, isFalse);
+        expect(cubit.state.questions.first.answer, isNull);
+        expect(cubit.state.answeredCount, 0);
+        verifyNever(() => save(
+              questionId: any(named: 'questionId'),
+              answer: any(named: 'answer'),
+            ));
+      });
+    });
+
+    group('given the user explicitly picks "not applicable"', () {
+      test('should save null draft, mark answered, and advance', () async {
+        final save = _MockSave();
+        final cubit = _buildCubit([_q(1, 1, 1), _q(2, 2, 1)], save: save);
+        addTearDown(cubit.close);
+        await cubit.ensureLoaded();
+
+        cubit.selectAnswer(null);
+        await cubit.next();
+
+        expect(cubit.state.index, 1);
         expect(cubit.state.questions.first.isAnswered, isTrue);
+        expect(cubit.state.questions.first.answer, isNull);
         expect(cubit.state.answeredCount, 1);
+        verify(() => save(questionId: 1, answer: null)).called(1);
       });
     });
   });

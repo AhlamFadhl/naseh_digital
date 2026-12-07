@@ -56,20 +56,18 @@ class EvaluationCubit extends Cubit<EvaluationState> {
     emit(state.copyWith(questions: updated));
   }
 
-  /// Saves the current answer (the shown choice counts as answered), then
-  /// moves on or ends the group.
+  /// Saves the current answer if one was chosen, then moves on or ends the
+  /// group. Unanswered questions remain unanswered.
   Future<void> next() async {
     final current = state.current;
     if (current == null) return;
-    await _saveDraft(questionId: current.id, answer: current.answer);
-    final questions = _markCurrentAnswered(current);
+    if (current.isAnswered) {
+      await _saveDraft(questionId: current.id, answer: current.answer);
+    }
     if (current.number == EvaluationScoring.questionsPerGroup) {
-      emit(state.copyWith(
-        questions: questions,
-        event: _groupFinished(current),
-      ));
+      emit(state.copyWith(event: _groupFinished(current)));
     } else {
-      emit(state.copyWith(questions: questions, index: state.index + 1));
+      emit(state.copyWith(index: state.index + 1));
     }
   }
 
@@ -90,12 +88,6 @@ class EvaluationCubit extends Cubit<EvaluationState> {
     );
     if (unanswered != -1) return unanswered;
     return questions.indexWhere((q) => q.groupId == groupId);
-  }
-
-  List<EvaluationQuestion> _markCurrentAnswered(EvaluationQuestion current) {
-    if (current.isAnswered) return state.questions;
-    return [...state.questions]..[state.index] =
-        current.withAnswer(current.answer);
   }
 
   void previous() {

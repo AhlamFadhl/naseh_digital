@@ -29,7 +29,8 @@ class EvaluationFinishPage extends StatelessWidget {
       listenWhen:
           (p, c) =>
               p.event != c.event &&
-              c.event?.kind != EvaluationEventKind.openGroupFinish,
+              c.event != null &&
+              c.event!.kind != EvaluationEventKind.openGroupFinish,
       listener: _onEvent,
       builder:
           (context, state) => Scaffold(
@@ -43,7 +44,9 @@ class EvaluationFinishPage extends StatelessWidget {
   }
 
   void _onEvent(BuildContext context, EvaluationState state) {
-    switch (state.event!.kind) {
+    final event = state.event;
+    if (event == null) return;
+    switch (event.kind) {
       case EvaluationEventKind.openQuestion:
         context.goNamed(RouteNames.evaluationQuestion);
       case EvaluationEventKind.openResult:
