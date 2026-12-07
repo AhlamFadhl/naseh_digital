@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:naseh_digital/core/di/injection_container.dart';
 import 'package:naseh_digital/core/services/media_picker_service.dart';
+import 'package:naseh_digital/core/services/voice_player_manager.dart';
+import 'package:naseh_digital/core/services/voice_recorder_service.dart';
 import 'package:naseh_digital/core/utils/toast_service.dart';
 import 'package:naseh_digital/features/consultations/domain/entities/consultation.dart';
 import 'package:naseh_digital/features/consultations/presentation/cubits/chat_details_cubit.dart';
@@ -36,6 +40,8 @@ class _ChatDetailsView extends StatefulWidget {
 class _ChatDetailsViewState extends State<_ChatDetailsView> {
   final _scrollController = ScrollController();
   final _messageController = TextEditingController();
+  late final VoiceRecorderService _voiceRecorder = sl<VoiceRecorderService>();
+  final _voicePlayer = VoicePlayerManager();
   bool _ratingPostponed = false;
   bool _ratingDialogOpen = false;
 
@@ -43,6 +49,8 @@ class _ChatDetailsViewState extends State<_ChatDetailsView> {
   void dispose() {
     _scrollController.dispose();
     _messageController.dispose();
+    unawaited(_voiceRecorder.dispose());
+    _voicePlayer.dispose();
     super.dispose();
   }
 
@@ -145,7 +153,10 @@ class _ChatDetailsViewState extends State<_ChatDetailsView> {
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: ListView.separated(
         controller: _scrollController,
-        itemBuilder: (_, index) => MessageBubble(reply: state.replies[index]),
+        itemBuilder: (_, index) => MessageBubble(
+          reply: state.replies[index],
+          voicePlayer: _voicePlayer,
+        ),
         separatorBuilder: (_, __) => const SizedBox(height: 20),
         itemCount: state.replies.length,
       ),
@@ -158,6 +169,10 @@ class _ChatDetailsViewState extends State<_ChatDetailsView> {
       isSending: state.isSending,
       attachments: state.attachments,
       onSend: () => _send(cubit),
+      onSendVoice: cubit.sendVoiceReply,
+      voiceRecorder: _voiceRecorder,
+      voicePlayer: _voicePlayer,
+      onRecordingStarted: () => unawaited(_voicePlayer.stop()),
       onPickCamera: () => cubit.addAttachment(MediaSource.camera),
       onPickGallery: () => cubit.addAttachment(MediaSource.gallery),
       onPickFile: cubit.addFileAttachment,

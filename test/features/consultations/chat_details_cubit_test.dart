@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:naseh_digital/core/error/app_failure.dart';
 import 'package:naseh_digital/core/result/result.dart';
 import 'package:naseh_digital/core/services/media_picker_service.dart';
 import 'package:naseh_digital/features/consultations/domain/entities/chat_reply.dart';
@@ -197,9 +198,78 @@ void main() {
             consultation: any(named: 'consultation'),
             text: any(named: 'text'),
             imageFilePaths: any(named: 'imageFilePaths'),
+            voiceFilePath: any(named: 'voiceFilePath'),
           ),
         );
       });
+    });
+
+    group('given a voice message is recorded', () {
+      test(
+        'should send voiceFilePath and reload replies on success',
+        () async {
+          const voicePath = '/tmp/voice_1.m4a';
+          const voiceReply = ChatReply(
+            id: 101,
+            text: '',
+            userId: 7,
+            consultationId: 10,
+            consultantId: 0,
+            voicePath: 'voice_1.m4a',
+          );
+          when(() => getReplies(unassignedConsultation)).thenAnswer(
+            (_) async => const Success([questionReply, voiceReply]),
+          );
+          when(
+            () => sendReply(
+              consultation: unassignedConsultation,
+              text: '',
+              voiceFilePath: voicePath,
+            ),
+          ).thenAnswer((_) async => const Success(null));
+
+          final cubit = buildCubit(unassignedConsultation);
+          addTearDown(cubit.close);
+
+          final sent = await cubit.sendVoiceReply(voicePath);
+          await Future<void>.delayed(Duration.zero);
+
+          expect(sent, isTrue);
+          expect(cubit.state.replies, [questionReply, voiceReply]);
+          verify(
+            () => sendReply(
+              consultation: unassignedConsultation,
+              text: '',
+              voiceFilePath: voicePath,
+            ),
+          ).called(1);
+        },
+      );
+
+      test(
+        'should remove optimistic voice reply and emit notice on failure',
+        () async {
+          const voicePath = '/tmp/voice_fail.m4a';
+          when(
+            () => sendReply(
+              consultation: unassignedConsultation,
+              text: '',
+              voiceFilePath: voicePath,
+            ),
+          ).thenAnswer(
+            (_) async => const FailureResult(NetworkFailure('خطأ في الشبكة')),
+          );
+
+          final cubit = buildCubit(unassignedConsultation);
+          addTearDown(cubit.close);
+
+          final sent = await cubit.sendVoiceReply(voicePath);
+
+          expect(sent, isFalse);
+          expect(cubit.state.replies, isEmpty);
+          expect(cubit.state.notice, isNotNull);
+        },
+      );
     });
   });
 }

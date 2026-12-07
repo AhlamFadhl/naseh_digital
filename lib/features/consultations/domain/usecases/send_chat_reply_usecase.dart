@@ -15,13 +15,17 @@ class SendChatReplyUseCase {
     required Consultation consultation,
     required String text,
     List<String> imageFilePaths = const [],
+    String? voiceFilePath,
   }) {
     final userId = _session.currentUserId;
     if (userId == null) {
       return Future.value(const FailureResult(UnauthorizedFailure()));
     }
-    if (text.trim().isEmpty && imageFilePaths.isEmpty) {
-      return Future.value(const FailureResult(ValidationFailure('الرجاء إدخال رد')));
+    final hasVoice = voiceFilePath != null && voiceFilePath.isNotEmpty;
+    if (text.trim().isEmpty && imageFilePaths.isEmpty && !hasVoice) {
+      return Future.value(
+        const FailureResult(ValidationFailure('الرجاء إدخال رد')),
+      );
     }
     return _repository.sendReply(
       NewReply(
@@ -30,6 +34,7 @@ class SendChatReplyUseCase {
         userId: userId,
         text: text,
         imageFilePaths: imageFilePaths,
+        voiceFilePath: voiceFilePath,
       ),
     );
   }

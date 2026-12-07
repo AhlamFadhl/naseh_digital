@@ -77,6 +77,25 @@ class ChatDetailsCubit extends Cubit<ChatDetailsState> {
     );
   }
 
+  /// Sends a recorded voice message as a reply.
+  Future<bool> sendVoiceReply(String voiceFilePath) async {
+    if (state.isSending || voiceFilePath.isEmpty) return false;
+    final pending = _optimisticReply('', const [], localVoicePath: voiceFilePath);
+    emit(state.copyWith(
+      isSending: true,
+      replies: [...state.replies, pending],
+    ));
+    final result = await _sendReply(
+      consultation: state.consultation,
+      text: '',
+      voiceFilePath: voiceFilePath,
+    );
+    return result.fold(
+      onSuccess: (_) => _onReplySent(),
+      onFailure: (f) => _onReplyFailed(pending, f),
+    );
+  }
+
   Future<void> toggleFavorite() async {
     final previous = state.consultation;
     final next = previous.copyWith(isFavorite: !previous.isFavorite);
@@ -136,7 +155,11 @@ class ChatDetailsCubit extends Cubit<ChatDetailsState> {
     );
   }
 
-  ChatReply _optimisticReply(String text, List<String> localAttachments) {
+  ChatReply _optimisticReply(
+    String text,
+    List<String> localAttachments, {
+    String localVoicePath = '',
+  }) {
     return ChatReply(
       id: 0,
       text: text,
@@ -144,6 +167,7 @@ class ChatDetailsCubit extends Cubit<ChatDetailsState> {
       consultationId: state.consultation.id,
       consultantId: state.consultation.consultantId,
       localAttachmentPaths: localAttachments,
+      localVoicePath: localVoicePath,
       sentAt: DateTime.now().toString(),
       isSending: true,
     );

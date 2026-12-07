@@ -32,4 +32,6 @@ class AppConfig {
   bool get isUpdateAvailable => onlineVersion > buildNumber;
 
   String get imagesBaseUrl => '${baseUrl}images/';
+
+  String get voicesBaseUrl => '${baseUrl}voices/';
 }

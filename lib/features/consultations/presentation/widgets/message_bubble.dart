@@ -6,34 +6,42 @@ import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:naseh_digital/core/di/injection_container.dart';
 import 'package:naseh_digital/core/network/image_url.dart';
 import 'package:naseh_digital/core/services/url_launcher_service.dart';
+import 'package:naseh_digital/core/services/voice_player_manager.dart';
 import 'package:naseh_digital/core/utils/attachment_utils.dart';
 import 'package:naseh_digital/features/consultations/domain/entities/chat_reply.dart';
 import 'package:naseh_digital/features/consultations/presentation/widgets/image_gallery_page.dart';
+import 'package:naseh_digital/features/consultations/presentation/widgets/voice_message_player.dart';
 import 'package:naseh_digital/core/widgets/my_text.dart';
 import 'package:naseh_digital/core/theme/app_colors.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
 /// A single chat message. Consultant replies are aligned to the end.
 class MessageBubble extends StatelessWidget {
-  const MessageBubble({super.key, required this.reply});
+  const MessageBubble({
+    super.key,
+    required this.reply,
+    this.voicePlayer,
+  });
 
   final ChatReply reply;
+  final VoicePlayerManager? voicePlayer;
 
   @override
   Widget build(BuildContext context) {
     final alignment = reply.isFromConsultant
         ? CrossAxisAlignment.end
         : CrossAxisAlignment.start;
+    final maxWidth = reply.hasVoice ? 260.0 : 233.0;
     return SizedBox(
       width: double.infinity,
       child: Column(
         crossAxisAlignment: alignment,
         children: [
           ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 50, maxWidth: 233),
+            constraints: BoxConstraints(minWidth: 50, maxWidth: maxWidth),
             child: Column(
               crossAxisAlignment: alignment,
-              children: [_bubble(context), _statusRow()],
+              children: [_bubble(context, maxWidth), _statusRow()],
             ),
           ),
         ],
@@ -41,7 +49,7 @@ class MessageBubble extends StatelessWidget {
     );
   }
 
-  Widget _bubble(BuildContext context) {
+  Widget _bubble(BuildContext context, double maxWidth) {
     final fromConsultant = reply.isFromConsultant;
     final hasText = reply.text.trim().isNotEmpty;
     final isLocal = reply.imagePaths.isEmpty && reply.localAttachmentPaths.isNotEmpty;
@@ -50,7 +58,7 @@ class MessageBubble extends StatelessWidget {
     final fileItems = attachmentPaths.where((p) => !isImageFilePath(p)).toList();
 
     return Container(
-      constraints: const BoxConstraints(minWidth: 50, maxWidth: 233),
+      constraints: BoxConstraints(minWidth: 50, maxWidth: maxWidth),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: fromConsultant ? textColor : chatColor,
@@ -65,16 +73,42 @@ class MessageBubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (hasText) _text(context),
+          if (reply.hasVoice)
+            _voice(
+              hasContentAbove: hasText,
+            ),
           if (imageItems.isNotEmpty)
-            _images(context, imageItems, isLocal: isLocal, hasTextAbove: hasText),
+            _images(
+              context,
+              imageItems,
+              isLocal: isLocal,
+              hasTextAbove: hasText || reply.hasVoice,
+            ),
           if (fileItems.isNotEmpty)
             _files(
               context,
               fileItems,
               isLocal: isLocal,
-              hasContentAbove: hasText || imageItems.isNotEmpty,
+              hasContentAbove:
+                  hasText || reply.hasVoice || imageItems.isNotEmpty,
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _voice({required bool hasContentAbove}) {
+    final isLocalVoice =
+        reply.voicePath.isEmpty && reply.localVoicePath.isNotEmpty;
+    final source =
+        isLocalVoice ? reply.localVoicePath : resolveVoiceUrl(reply.voicePath);
+    return Padding(
+      padding: EdgeInsets.only(top: hasContentAbove ? 8 : 0),
+      child: VoiceMessagePlayer(
+        source: source,
+        isLocal: isLocalVoice,
+        fromConsultant: reply.isFromConsultant,
+        player: voicePlayer,
       ),
     );
   }

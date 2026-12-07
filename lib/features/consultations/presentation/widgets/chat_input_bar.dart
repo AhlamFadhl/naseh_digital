@@ -1,8 +1,13 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:naseh_digital/core/services/voice_player_manager.dart';
+import 'package:naseh_digital/core/services/voice_recorder_service.dart';
 import 'package:naseh_digital/core/theme/app_colors.dart';
 import 'package:naseh_digital/core/utils/attachment_utils.dart';
+import 'package:naseh_digital/features/consultations/presentation/widgets/voice_recording_bar.dart';
 
 /// WhatsApp-style bottom input bar with attachment picker, inline attachment
 /// preview strip, pill text field, quick camera button, and morphing mic/send
@@ -18,6 +23,10 @@ class ChatInputBar extends StatefulWidget {
     this.attachments = const [],
     this.onRemoveAttachment,
     this.onVoice,
+    this.onSendVoice,
+    this.voiceRecorder,
+    this.voicePlayer,
+    this.onRecordingStarted,
     this.isSending = false,
   });
 
@@ -29,6 +38,10 @@ class ChatInputBar extends StatefulWidget {
   final List<String> attachments;
   final ValueChanged<int>? onRemoveAttachment;
   final VoidCallback? onVoice;
+  final ValueChanged<String>? onSendVoice;
+  final VoiceRecorderService? voiceRecorder;
+  final VoicePlayerManager? voicePlayer;
+  final VoidCallback? onRecordingStarted;
   final bool isSending;
 
   @override
@@ -37,10 +50,23 @@ class ChatInputBar extends StatefulWidget {
 
 class _ChatInputBarState extends State<ChatInputBar> {
   static const double _buttonSize = 44;
+  static const double _cancelThreshold = 100;
+  static const double _lockThreshold = 60;
 
   late bool _hasText;
+  VoiceRecordPhase _recordPhase = VoiceRecordPhase.idle;
+  Duration _elapsed = Duration.zero;
+  double _cancelProgress = 0;
+  double _lockProgress = 0;
+  String? _previewPath;
+  final List<double> _amplitudes = <double>[];
+  Timer? _recordTimer;
+  StreamSubscription<double>? _amplitudeSub;
+  bool _busyRecordingAction = false;
 
   bool get _canSend => _hasText || widget.attachments.isNotEmpty;
+  bool get _supportsVoice =>
+      widget.onSendVoice != null && widget.voiceRecorder != null;
 
   @override
   void initState() {
@@ -62,6 +88,14 @@ class _ChatInputBarState extends State<ChatInputBar> {
   @override
   void dispose() {
     widget.controller.removeListener(_onTextChanged);
+    _stopTimers();
+    if (_recordPhase == VoiceRecordPhase.holding ||
+        _recordPhase == VoiceRecordPhase.locked) {
+      unawaited(widget.voiceRecorder?.cancelRecording());
+    }
+    if (_previewPath != null) {
+      _deleteFileQuietly(_previewPath!);
+    }
     super.dispose();
   }
 
@@ -72,61 +106,300 @@ class _ChatInputBarState extends State<ChatInputBar> {
     }
   }
 
+  void _stopTimers() {
+    _recordTimer?.cancel();
+    _recordTimer = null;
+    unawaited(_amplitudeSub?.cancel());
+    _amplitudeSub = null;
+  }
+
+  void _deleteFileQuietly(String path) {
+    try {
+      final file = File(path);
+      if (file.existsSync()) {
+        file.deleteSync();
+      }
+    } catch (_) {}
+  }
+
+  void _showSnack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(text), duration: const Duration(seconds: 2)),
+      );
+  }
+
+  Future<void> _startRecording({required VoiceRecordPhase targetPhase}) async {
+    if (!_supportsVoice || widget.isSending || _busyRecordingAction) return;
+    _busyRecordingAction = true;
+    try {
+      final recorder = widget.voiceRecorder!;
+      final permitted = await recorder.hasPermission();
+      if (!permitted) {
+        _showSnack('يرجى السماح بالوصول إلى الميكروفون لتسجيل الرسائل الصوتية');
+        return;
+      }
+      widget.onRecordingStarted?.call();
+      await recorder.startRecording();
+      if (!mounted) {
+        await recorder.cancelRecording();
+        return;
+      }
+      unawaited(HapticFeedback.mediumImpact());
+      _amplitudes.clear();
+      setState(() {
+        _recordPhase = targetPhase;
+        _elapsed = Duration.zero;
+        _cancelProgress = 0;
+        _lockProgress = 0;
+        _previewPath = null;
+      });
+      _recordTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
+        if (!mounted) return;
+        setState(() {
+          _elapsed += const Duration(milliseconds: 200);
+        });
+      });
+      _amplitudeSub = recorder.amplitudeStream.listen((amp) {
+        if (!mounted) return;
+        setState(() {
+          _amplitudes.add(amp);
+          if (_amplitudes.length > 60) {
+            _amplitudes.removeAt(0);
+          }
+        });
+      });
+    } catch (_) {
+      _showSnack('تعذر بدء التسجيل الصوتي');
+    } finally {
+      _busyRecordingAction = false;
+    }
+  }
+
+  Future<void> _cancelActiveRecording({String? hint}) async {
+    _stopTimers();
+    final preview = _previewPath;
+    final wasRecording =
+        _recordPhase == VoiceRecordPhase.holding ||
+        _recordPhase == VoiceRecordPhase.locked;
+    if (mounted) {
+      setState(() {
+        _recordPhase = VoiceRecordPhase.idle;
+        _elapsed = Duration.zero;
+        _cancelProgress = 0;
+        _lockProgress = 0;
+        _previewPath = null;
+        _amplitudes.clear();
+      });
+    }
+    if (wasRecording) {
+      await widget.voiceRecorder?.cancelRecording();
+    }
+    if (preview != null) {
+      if (widget.voicePlayer?.isActiveSource(preview) == true) {
+        await widget.voicePlayer?.stop();
+      }
+      _deleteFileQuietly(preview);
+    }
+    unawaited(HapticFeedback.lightImpact());
+    if (hint != null) _showSnack(hint);
+  }
+
+  Future<void> _stopToPreview() async {
+    if (_recordPhase != VoiceRecordPhase.locked || _busyRecordingAction) return;
+    _busyRecordingAction = true;
+    try {
+      _stopTimers();
+      final path = await widget.voiceRecorder?.stopRecording();
+      if (!mounted) return;
+      if (path == null || path.isEmpty) {
+        setState(() => _recordPhase = VoiceRecordPhase.idle);
+        return;
+      }
+      setState(() {
+        _previewPath = path;
+        _recordPhase = VoiceRecordPhase.preview;
+      });
+    } finally {
+      _busyRecordingAction = false;
+    }
+  }
+
+  Future<void> _finishAndSend() async {
+    if (_busyRecordingAction) return;
+    _busyRecordingAction = true;
+    try {
+      String? path;
+      if (_recordPhase == VoiceRecordPhase.preview) {
+        path = _previewPath;
+        if (path != null && widget.voicePlayer?.isActiveSource(path) == true) {
+          await widget.voicePlayer?.stop();
+        }
+      } else if (_recordPhase == VoiceRecordPhase.holding ||
+          _recordPhase == VoiceRecordPhase.locked) {
+        _stopTimers();
+        path = await widget.voiceRecorder?.stopRecording();
+      }
+
+      if (mounted) {
+        setState(() {
+          _recordPhase = VoiceRecordPhase.idle;
+          _elapsed = Duration.zero;
+          _cancelProgress = 0;
+          _lockProgress = 0;
+          _previewPath = null;
+          _amplitudes.clear();
+        });
+      }
+
+      if (path != null && path.isNotEmpty) {
+        widget.onSendVoice?.call(path);
+      }
+    } finally {
+      _busyRecordingAction = false;
+    }
+  }
+
+  void _onMicLongPressMove(LongPressMoveUpdateDetails details) {
+    if (_recordPhase != VoiceRecordPhase.holding) return;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final rawCancelDx =
+        isRtl
+            ? details.localOffsetFromOrigin.dx
+            : -details.localOffsetFromOrigin.dx;
+    final cancelProgress = (rawCancelDx / _cancelThreshold).clamp(0.0, 1.0);
+    final lockDy = -details.localOffsetFromOrigin.dy;
+    final lockProgress = (lockDy / _lockThreshold).clamp(0.0, 1.0);
+
+    if (cancelProgress >= 1.0) {
+      unawaited(_cancelActiveRecording());
+      return;
+    }
+    if (lockProgress >= 1.0) {
+      unawaited(HapticFeedback.mediumImpact());
+      setState(() {
+        _recordPhase = VoiceRecordPhase.locked;
+        _cancelProgress = 0;
+        _lockProgress = 0;
+      });
+      return;
+    }
+    setState(() {
+      _cancelProgress = cancelProgress;
+      _lockProgress = lockProgress;
+    });
+  }
+
+  void _onMicLongPressEnd(LongPressEndDetails details) {
+    if (_recordPhase != VoiceRecordPhase.holding) return;
+    if (_elapsed < const Duration(milliseconds: 700)) {
+      unawaited(
+        _cancelActiveRecording(hint: 'اضغط مطولاً للتسجيل أو انقر للوضع الحر'),
+      );
+      return;
+    }
+    unawaited(_finishAndSend());
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isLockedOrPreview =
+        _recordPhase == VoiceRecordPhase.locked ||
+        _recordPhase == VoiceRecordPhase.preview;
+    final isHolding = _recordPhase == VoiceRecordPhase.holding;
+
     return Container(
       color: chatColor,
       child: SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: Stack(
+          clipBehavior: Clip.none,
           children: [
-            AnimatedSize(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOut,
-              child:
-                  widget.attachments.isEmpty
-                      ? const SizedBox.shrink()
-                      : _buildAttachmentsStrip(),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOut,
+                  child:
+                      widget.attachments.isEmpty || isLockedOrPreview
+                          ? const SizedBox.shrink()
+                          : _buildAttachmentsStrip(),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                  child:
+                      isLockedOrPreview
+                          ? VoiceRecordingBar(
+                            phase: _recordPhase,
+                            elapsed: _elapsed,
+                            amplitudes: _amplitudes,
+                            previewFilePath: _previewPath,
+                            voicePlayer: widget.voicePlayer,
+                            isSending: widget.isSending,
+                            onDelete: () => unawaited(_cancelActiveRecording()),
+                            onStopToPreview:
+                                _recordPhase == VoiceRecordPhase.locked
+                                    ? () => unawaited(_stopToPreview())
+                                    : null,
+                            onSend: () => unawaited(_finishAndSend()),
+                          )
+                          : Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              if (isHolding)
+                                Expanded(
+                                  child: VoiceHoldRecordingStrip(
+                                    elapsed: _elapsed,
+                                    cancelProgress: _cancelProgress,
+                                  ),
+                                )
+                              else ...[
+                                _CircleActionButton(
+                                  size: _buttonSize,
+                                  icon: Icons.add_rounded,
+                                  iconSize: 24,
+                                  tooltip: 'إرفاق',
+                                  onTap: () => _showAttachmentSheet(context),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(child: _buildTextPill()),
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 180),
+                                  curve: Curves.easeOut,
+                                  child:
+                                      _hasText
+                                          ? const SizedBox.shrink()
+                                          : Padding(
+                                            padding:
+                                                const EdgeInsetsDirectional.only(
+                                                  start: 8,
+                                                ),
+                                            child: _CircleActionButton(
+                                              size: _buttonSize,
+                                              icon: Icons.camera_alt_outlined,
+                                              iconSize: 22,
+                                              tooltip: 'التقاط صورة',
+                                              onTap: widget.onPickCamera,
+                                            ),
+                                          ),
+                                ),
+                              ],
+                              const SizedBox(width: 8),
+                              _buildPrimaryButton(context),
+                            ],
+                          ),
+                ),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  _CircleActionButton(
-                    size: _buttonSize,
-                    icon: Icons.add_rounded,
-                    iconSize: 24,
-                    tooltip: 'إرفاق',
-                    onTap: () => _showAttachmentSheet(context),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(child: _buildTextPill()),
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOut,
-                    child:
-                        _hasText
-                            ? const SizedBox.shrink()
-                            : Padding(
-                              padding: const EdgeInsetsDirectional.only(
-                                start: 8,
-                              ),
-                              child: _CircleActionButton(
-                                size: _buttonSize,
-                                icon: Icons.camera_alt_outlined,
-                                iconSize: 22,
-                                tooltip: 'التقاط صورة',
-                                onTap: widget.onPickCamera,
-                              ),
-                            ),
-                  ),
-                  const SizedBox(width: 8),
-                  _buildPrimaryButton(context),
-                ],
+            if (isHolding)
+              PositionedDirectional(
+                end: 14,
+                bottom: 66,
+                child: VoiceLockIndicator(lockProgress: _lockProgress),
               ),
-            ),
           ],
         ),
       ),
@@ -220,8 +493,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
   }
 
   Widget _buildPrimaryButton(BuildContext context) {
-    return Material(
-      color: primaryColor,
+    final isHolding = _recordPhase == VoiceRecordPhase.holding;
+    final button = Material(
+      color: isHolding ? textErrorColor : primaryColor,
       shape: const CircleBorder(),
       elevation: 0,
       child: InkWell(
@@ -232,27 +506,27 @@ class _ChatInputBarState extends State<ChatInputBar> {
                 : () {
                   if (_canSend) {
                     widget.onSend();
+                  } else if (_supportsVoice) {
+                    unawaited(
+                      _startRecording(targetPhase: VoiceRecordPhase.locked),
+                    );
                   } else if (widget.onVoice != null) {
                     widget.onVoice!();
                   } else {
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        const SnackBar(
-                          content: Text('الرسائل الصوتية غير متاحة حالياً'),
-                          duration: Duration(seconds: 2),
-                        ),
-                      );
+                    _showSnack('الرسائل الصوتية غير متاحة حالياً');
                   }
                 },
-        child: Container(
-          width: _buttonSize,
-          height: _buttonSize,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: isHolding ? _buttonSize + 8 : _buttonSize,
+          height: isHolding ? _buttonSize + 8 : _buttonSize,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: primaryColor.withValues(alpha: 0.25),
+                color: (isHolding ? textErrorColor : primaryColor).withValues(
+                  alpha: 0.25,
+                ),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -293,6 +567,25 @@ class _ChatInputBarState extends State<ChatInputBar> {
           ),
         ),
       ),
+    );
+
+    if (_canSend || !_supportsVoice || widget.isSending) {
+      return button;
+    }
+
+    return GestureDetector(
+      onLongPressStart:
+          (_) => unawaited(
+            _startRecording(targetPhase: VoiceRecordPhase.holding),
+          ),
+      onLongPressMoveUpdate: _onMicLongPressMove,
+      onLongPressEnd: _onMicLongPressEnd,
+      onLongPressCancel: () {
+        if (_recordPhase == VoiceRecordPhase.holding) {
+          unawaited(_cancelActiveRecording());
+        }
+      },
+      child: button,
     );
   }
 

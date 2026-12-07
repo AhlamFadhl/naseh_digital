@@ -37,6 +37,7 @@ abstract final class ConsultationMapper {
 
   static ChatReply replyFromJson(Map<String, dynamic> json) {
     final images = (json['rsp_img'] as String?) ?? '';
+    final voice = ((json['rsp_voice'] as String?) ?? '').trim();
     return ChatReply(
       id: json['rsp_id'] as int,
       text: (json['rsp_txt'] as String?) ?? '',
@@ -44,6 +45,7 @@ abstract final class ConsultationMapper {
       consultationId: json['rsp_qustion'] as int,
       consultantId: (json['rsp_conslt'] as int?) ?? 0,
       imagePaths: images.isEmpty ? const [] : images.split(','),
+      voicePath: voice,
       isFromConsultant: json['rsp_type'] == 1,
       sentAt: json['rsp_datetime'] as String?,
     );

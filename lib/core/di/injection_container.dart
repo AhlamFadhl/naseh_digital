@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:naseh_digital/core/services/media_picker_service.dart';
+import 'package:naseh_digital/core/services/voice_recorder_service.dart';
 import 'package:naseh_digital/features/consultations/data/datasources/consultation_remote_datasource.dart';
 import 'package:naseh_digital/features/consultations/data/repositories/consultation_repository_impl.dart';
 import 'package:naseh_digital/features/consultations/domain/entities/category.dart';
@@ -150,6 +151,9 @@ void _registerServices() {
     )
     ..registerLazySingleton<MediaPickerService>(
       () => ImagePickerMediaService(ImagePicker()),
+    )
+    ..registerFactory<VoiceRecorderService>(
+      () => RecordVoiceRecorderService(),
     )
     ..registerLazySingleton<ToastService>(() => const FluttertoastService())
     ..registerLazySingleton<LocationLookupService>(

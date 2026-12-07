@@ -9,6 +9,8 @@ class ChatReply extends Equatable {
     this.consultantId = 0,
     this.imagePaths = const [],
     this.localAttachmentPaths = const [],
+    this.voicePath = '',
+    this.localVoicePath = '',
     this.isFromConsultant = false,
     this.sentAt,
     this.isSending = false,
@@ -21,9 +23,13 @@ class ChatReply extends Equatable {
   final int consultantId;
   final List<String> imagePaths;
   final List<String> localAttachmentPaths;
+  final String voicePath;
+  final String localVoicePath;
   final bool isFromConsultant;
   final String? sentAt;
   final bool isSending;
+
+  bool get hasVoice => voicePath.isNotEmpty || localVoicePath.isNotEmpty;
 
   @override
   List<Object?> get props => [
@@ -34,6 +40,8 @@ class ChatReply extends Equatable {
         consultantId,
         imagePaths,
         localAttachmentPaths,
+        voicePath,
+        localVoicePath,
         isFromConsultant,
         sentAt,
         isSending,
@@ -48,6 +56,7 @@ class NewReply extends Equatable {
     required this.userId,
     required this.text,
     this.imageFilePaths = const [],
+    this.voiceFilePath,
   });
 
   final int consultationId;
@@ -55,10 +64,17 @@ class NewReply extends Equatable {
   final int userId;
   final String text;
   final List<String> imageFilePaths;
+  final String? voiceFilePath;
 
   @override
-  List<Object?> get props =>
-      [consultationId, consultantId, userId, text, imageFilePaths];
+  List<Object?> get props => [
+        consultationId,
+        consultantId,
+        userId,
+        text,
+        imageFilePaths,
+        voiceFilePath,
+      ];
 }
 
 /// Data needed to open a new consultation.

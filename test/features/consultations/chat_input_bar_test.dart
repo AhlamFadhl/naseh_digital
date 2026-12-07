@@ -1,6 +1,47 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:naseh_digital/core/services/voice_recorder_service.dart';
 import 'package:naseh_digital/features/consultations/presentation/widgets/chat_input_bar.dart';
+
+class _FakeVoiceRecorder implements VoiceRecorderService {
+  _FakeVoiceRecorder({this.permitted = true, this.recordedPath = '/tmp/v.m4a'});
+
+  final bool permitted;
+  final String recordedPath;
+  bool started = false;
+  bool stopped = false;
+  bool cancelled = false;
+  final _ampController = StreamController<double>.broadcast();
+
+  @override
+  Stream<double> get amplitudeStream => _ampController.stream;
+
+  @override
+  Future<bool> hasPermission() async => permitted;
+
+  @override
+  Future<void> startRecording() async {
+    started = true;
+  }
+
+  @override
+  Future<String?> stopRecording() async {
+    stopped = true;
+    return recordedPath;
+  }
+
+  @override
+  Future<void> cancelRecording() async {
+    cancelled = true;
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _ampController.close();
+  }
+}
 
 void main() {
   Widget wrap(Widget child) {
@@ -131,5 +172,103 @@ void main() {
     expect(find.byIcon(Icons.description_rounded), findsOneWidget);
     expect(find.byIcon(Icons.picture_as_pdf_rounded), findsOneWidget);
     expect(find.byIcon(Icons.article_rounded), findsOneWidget);
+  });
+
+  testWidgets('tapping mic starts recording and allows deleting before sending', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    final recorder = _FakeVoiceRecorder();
+    addTearDown(controller.dispose);
+    addTearDown(recorder.dispose);
+    String? sentVoice;
+
+    await tester.pumpWidget(
+      wrap(
+        ChatInputBar(
+          controller: controller,
+          voiceRecorder: recorder,
+          onSendVoice: (path) => sentVoice = path,
+          onSend: () {},
+          onPickCamera: () {},
+          onPickGallery: () {},
+        ),
+      ),
+    );
+
+    await tester.tap(find.byIcon(Icons.mic_rounded));
+    await tester.pump();
+
+    expect(recorder.started, isTrue);
+    expect(find.byKey(const ValueKey('voice_delete_button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice_send_button')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('voice_delete_button')));
+    await tester.pump();
+
+    expect(recorder.cancelled, isTrue);
+    expect(sentVoice, isNull);
+    expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+  });
+
+  testWidgets('tapping send while recording finishes and invokes onSendVoice', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    final recorder = _FakeVoiceRecorder(recordedPath: '/tmp/hello.m4a');
+    addTearDown(controller.dispose);
+    addTearDown(recorder.dispose);
+    String? sentVoice;
+
+    await tester.pumpWidget(
+      wrap(
+        ChatInputBar(
+          controller: controller,
+          voiceRecorder: recorder,
+          onSendVoice: (path) => sentVoice = path,
+          onSend: () {},
+          onPickCamera: () {},
+          onPickGallery: () {},
+        ),
+      ),
+    );
+
+    await tester.tap(find.byIcon(Icons.mic_rounded));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('voice_send_button')));
+    await tester.pump();
+
+    expect(recorder.stopped, isTrue);
+    expect(sentVoice, '/tmp/hello.m4a');
+    expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+  });
+
+  testWidgets('shows permission message and does not record when mic denied', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    final recorder = _FakeVoiceRecorder(permitted: false);
+    addTearDown(controller.dispose);
+    addTearDown(recorder.dispose);
+
+    await tester.pumpWidget(
+      wrap(
+        ChatInputBar(
+          controller: controller,
+          voiceRecorder: recorder,
+          onSendVoice: (_) {},
+          onSend: () {},
+          onPickCamera: () {},
+          onPickGallery: () {},
+        ),
+      ),
+    );
+
+    await tester.tap(find.byIcon(Icons.mic_rounded));
+    await tester.pump();
+
+    expect(recorder.started, isFalse);
+    expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
   });
 }

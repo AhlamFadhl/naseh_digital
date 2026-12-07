@@ -131,11 +131,30 @@ class ConsultationRemoteDataSourceImpl implements ConsultationRemoteDataSource {
       'rsp_conslt': reply.consultantId,
       'rsp_type': 0,
     };
-    if (reply.imageFilePaths.isEmpty) {
-      fields.addAll({'rsp_img': '', 'rsp_voice': '', 'rsp_read': 0});
-    } else {
+    final hasImages = reply.imageFilePaths.isNotEmpty;
+    final hasVoice =
+        reply.voiceFilePath != null && reply.voiceFilePath!.isNotEmpty;
+
+    if (hasImages) {
       fields['rsp_img[]'] = await _toMultipart(reply.imageFilePaths);
+    } else {
+      fields['rsp_img'] = '';
     }
+
+    if (hasVoice) {
+      final voicePath = reply.voiceFilePath!;
+      fields['rsp_voice'] = await MultipartFile.fromFile(
+        voicePath,
+        filename: voicePath.split(RegExp(r'[\\/]')).last,
+      );
+    } else {
+      fields['rsp_voice'] = '';
+    }
+
+    if (!hasImages && !hasVoice) {
+      fields['rsp_read'] = 0;
+    }
+
     return FormData.fromMap(fields);
   }
 
