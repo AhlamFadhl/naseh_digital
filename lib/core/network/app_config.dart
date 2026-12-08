@@ -3,7 +3,7 @@ class AppConfig {
   const AppConfig({
     required this.domainName,
     required this.baseUrl,
-    this.appVersion = '1.4.4',
+    this.appVersion = '1.4.5',
     this.onlineVersion = 1,
     this.googleClientId = _defaultGoogleClientId,
     this.googleServerClientId = _defaultGoogleServerClientId,

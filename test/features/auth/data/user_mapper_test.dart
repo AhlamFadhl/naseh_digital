@@ -63,14 +63,14 @@ void main() {
     final map = UserMapper.toRegisterRequest(
       params,
       pushToken: 'tok',
-      appVersion: '1.4.3',
+      appVersion: '1.4.5',
     );
     expect(map['usr_id'], 0);
     expect(map['usr_email'], 'a@a.com');
     expect(map['prj_woner'], 'O');
     expect(map['prj_type'], 2);
     expect(map['fb_token'], 'tok');
-    expect(map['ver_no'], '1.4.4');
+    expect(map['ver_no'], '1.4.5');
   });
 
   test('toLoginRequest builds the backend payload', () {
