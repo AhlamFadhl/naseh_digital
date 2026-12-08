@@ -21,10 +21,11 @@ abstract final class EvaluationScoring {
   static int remainingGroups(int currentGroupId) =>
       groupCount - currentGroupId;
 
-  /// Answered / total questions for every group, in question order.
+  /// Answered / total questions and upload status for every group, in order.
   static List<EvaluationGroupProgress> groupsProgress(
-    List<EvaluationQuestion> all,
-  ) {
+    List<EvaluationQuestion> all, {
+    Map<int, Map<int, int?>> uploadedGroups = const {},
+  }) {
     final groups = <int, List<EvaluationQuestion>>{};
     for (final q in all) {
       groups.putIfAbsent(q.groupId, () => []).add(q);
@@ -36,7 +37,26 @@ abstract final class EvaluationScoring {
           groupName: entry.value.first.groupName,
           answeredCount: entry.value.where((q) => q.isAnswered).length,
           totalCount: entry.value.length,
+          uploadStatus: groupUploadStatus(
+            entry.value,
+            uploadedGroups[entry.key],
+          ),
         ),
     ];
+  }
+
+  /// Computes whether [groupQuestions] are not uploaded, synced, or modified.
+  static GroupUploadStatus groupUploadStatus(
+    List<EvaluationQuestion> groupQuestions,
+    Map<int, int?>? uploadedSnapshot,
+  ) {
+    if (uploadedSnapshot == null) return GroupUploadStatus.notUploaded;
+    for (final q in groupQuestions) {
+      if (!uploadedSnapshot.containsKey(q.id) ||
+          uploadedSnapshot[q.id] != q.answer) {
+        return GroupUploadStatus.modified;
+      }
+    }
+    return GroupUploadStatus.uploaded;
   }
 }

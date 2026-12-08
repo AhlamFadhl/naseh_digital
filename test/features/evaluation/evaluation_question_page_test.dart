@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:naseh_digital/app/router/route_names.dart';
 import 'package:naseh_digital/core/result/result.dart';
 import 'package:naseh_digital/core/widgets/my_checkbox.dart';
+import 'package:naseh_digital/features/consultations/domain/entities/category.dart';
 import 'package:naseh_digital/features/evaluation/domain/entities/evaluation_entities.dart';
 import 'package:naseh_digital/features/evaluation/domain/usecases/get_evaluation_results_usecase.dart';
 import 'package:naseh_digital/features/evaluation/domain/usecases/load_evaluation_questions_usecase.dart';
@@ -42,6 +43,7 @@ EvaluationCubit _buildCubit(List<EvaluationQuestion> questions) {
   final load = _MockLoad();
   final save = _MockSave();
   when(() => load()).thenAnswer((_) async => Success(questions));
+  when(() => load.readUploadedGroups()).thenReturn(const {});
   when(() => save(
         questionId: any(named: 'questionId'),
         answer: any(named: 'answer'),
@@ -148,6 +150,47 @@ void main() {
       expect(_checkboxFor(tester, 'لا ينطبق').value, isTrue);
       expect(cubit.state.questions[0].isAnswered, isTrue);
       expect(cubit.state.questions[0].answer, isNull);
+    });
+
+    testWidgets(
+        'openGroupForCategory loads lazily and jumps to target group first unanswered question',
+        (tester) async {
+      final questions = [
+        const EvaluationQuestion(
+          id: 1,
+          number: 1,
+          title: 'G1 Q1',
+          groupId: 1,
+          groupName: 'Group 1',
+        ),
+        const EvaluationQuestion(
+          id: 2,
+          number: 1,
+          title: 'G6 Q1',
+          groupId: 6,
+          groupName: 'القانونية',
+          answer: answerYes,
+        ),
+        const EvaluationQuestion(
+          id: 3,
+          number: 2,
+          title: 'G6 Q2',
+          groupId: 6,
+          groupName: 'القانونية',
+        ),
+      ];
+      final cubit = _buildCubit(questions);
+      addTearDown(cubit.close);
+
+      await cubit.openGroupForCategory(
+        const Category(id: 5, name: 'قانونية', groupId: 6),
+      );
+      await _pumpQuestionPage(tester, cubit);
+      await tester.pumpAndSettle();
+
+      expect(find.text('G6 Q2'), findsOneWidget);
+      expect(cubit.state.current?.groupId, 6);
+      expect(cubit.state.pendingCategory?.id, 5);
     });
   });
 }

@@ -10,6 +10,7 @@ abstract final class ConsultationMapper {
       id: json['cat_no'] as int,
       name: json['cat_name'] as String,
       description: (json['cat_dscr'] as String?) ?? '',
+      groupId: _parseOptionalInt(json['group_id']),
     );
   }
 
@@ -55,5 +56,11 @@ abstract final class ConsultationMapper {
   static int? _parseRating(dynamic reviews) {
     if (reviews is! Map) return null;
     return int.tryParse('${reviews['rvw_rating']}');
+  }
+
+  static int? _parseOptionalInt(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    return int.tryParse('$value');
   }
 }

@@ -34,7 +34,7 @@ class _EvaluationResultPageState extends State<EvaluationResultPage> {
       appBar: buildEvaluationAppBar(
         context,
         title: ' نتيجة تقييم مشروعك',
-        showProgressButton: false,
+        showProgressButton: true,
       ),
       body: SingleChildScrollView(
         child: BlocBuilder<EvaluationCubit, EvaluationState>(
@@ -77,7 +77,7 @@ class _Loaded extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           child: MyButton(
             title: 'التقديم على استشارة',
-            onTap: () => context.goNamed(RouteNames.categories),
+            onTap: () => context.pushNamed(RouteNames.categories),
           ),
         ),
       ],

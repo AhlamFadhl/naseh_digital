@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:naseh_digital/app/router/route_names.dart';
+import 'package:naseh_digital/core/di/injection_container.dart';
 import 'package:naseh_digital/core/theme/app_colors.dart';
+import 'package:naseh_digital/core/utils/toast_service.dart';
 import 'package:naseh_digital/core/widgets/my_button.dart';
 import 'package:naseh_digital/core/widgets/my_text.dart';
 import 'package:naseh_digital/features/evaluation/domain/entities/evaluation_entities.dart';
@@ -34,16 +36,38 @@ class _EvaluationProgressPageState extends State<EvaluationProgressPage> {
         title: 'مجموعات التقييم',
         showProgressButton: false,
       ),
-      body: BlocBuilder<EvaluationCubit, EvaluationState>(
-        builder: (context, state) => switch (state.loadStatus) {
-          EvaluationLoadStatus.ready => _GroupsList(state: state),
-          EvaluationLoadStatus.failure => _RetryView(
-              onRetry: context.read<EvaluationCubit>().ensureLoaded,
-            ),
-          _ => const Center(child: CircularProgressIndicator()),
-        },
+      body: BlocConsumer<EvaluationCubit, EvaluationState>(
+        listenWhen:
+            (p, c) =>
+                p.event != c.event &&
+                (c.event?.kind == EvaluationEventKind.groupSubmitted ||
+                    c.event?.kind == EvaluationEventKind.groupIncomplete ||
+                    c.event?.kind == EvaluationEventKind.submitFailed),
+        listener: _onEvent,
+        builder:
+            (context, state) => switch (state.loadStatus) {
+              EvaluationLoadStatus.ready => _GroupsList(state: state),
+              EvaluationLoadStatus.failure => _RetryView(
+                onRetry: context.read<EvaluationCubit>().ensureLoaded,
+              ),
+              _ => const Center(child: CircularProgressIndicator()),
+            },
       ),
     );
+  }
+
+  void _onEvent(BuildContext context, EvaluationState state) {
+    if (!sl.isRegistered<ToastService>()) return;
+    final kind = state.event?.kind;
+    if (kind == EvaluationEventKind.groupSubmitted) {
+      sl<ToastService>().showMessage('تم حفظ نتائج المجموعة بنجاح');
+    } else if (kind == EvaluationEventKind.groupIncomplete) {
+      sl<ToastService>().showMessage(
+        'يجب الإجابة على جميع أسئلة المجموعة قبل الحفظ',
+      );
+    } else if (kind == EvaluationEventKind.submitFailed) {
+      sl<ToastService>().showMessage('حدث خطأ اثناء حفظ التقييم!');
+    }
   }
 }
 
@@ -66,7 +90,10 @@ class _GroupsList extends StatelessWidget {
         return GroupProgressTile(
           progress: group,
           isCurrent: group.groupId == currentGroupId,
+          isUploading: state.isGroupUploading(group.groupId),
           onTap: () => _openGroup(context, group.groupId),
+          onUpload:
+              () => context.read<EvaluationCubit>().submitGroup(group.groupId),
         );
       },
     );
@@ -74,7 +101,7 @@ class _GroupsList extends StatelessWidget {
 
   void _openGroup(BuildContext context, int groupId) {
     if (context.read<EvaluationCubit>().goToGroup(groupId)) {
-      context.goNamed(RouteNames.evaluationQuestion);
+      context.pushReplacementNamed(RouteNames.evaluationQuestion);
     }
   }
 }
@@ -103,18 +130,22 @@ class _OverallSummary extends StatelessWidget {
   }
 }
 
-/// One group row: image, name, `answered/total` and a progress bar.
+/// One group row: image, name, `answered/total`, progress bar, and upload action.
 class GroupProgressTile extends StatelessWidget {
   const GroupProgressTile({
     super.key,
     required this.progress,
     required this.isCurrent,
     required this.onTap,
+    this.isUploading = false,
+    this.onUpload,
   });
 
   final EvaluationGroupProgress progress;
   final bool isCurrent;
   final VoidCallback onTap;
+  final bool isUploading;
+  final VoidCallback? onUpload;
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +165,7 @@ class GroupProgressTile extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(child: _details()),
             const SizedBox(width: 8),
-            _statusIcon(),
+            _trailingAction(),
           ],
         ),
       ),
@@ -154,6 +185,14 @@ class GroupProgressTile extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
+            if (progress.isComplete) ...[
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 16,
+                color: sucsessColor,
+              ),
+              const SizedBox(width: 4),
+            ],
             MyText(
               '${progress.totalCount}/${progress.answeredCount}',
               fontSize: 13,
@@ -168,12 +207,77 @@ class GroupProgressTile extends StatelessWidget {
     );
   }
 
-  Widget _statusIcon() {
-    return Icon(
-      progress.isComplete
-          ? Icons.check_circle_rounded
-          : Icons.chevron_left_rounded,
-      color: progress.isComplete ? sucsessColor : grayLeftColor,
+  Widget _trailingAction() {
+    if (isUploading) {
+      return const SizedBox(
+        width: 24,
+        height: 24,
+        child: CircularProgressIndicator(strokeWidth: 2.5),
+      );
+    }
+    return switch (progress.uploadStatus) {
+      GroupUploadStatus.uploaded => const Tooltip(
+        message: 'تم الحفظ',
+        child: Icon(Icons.cloud_done_rounded, color: sucsessColor),
+      ),
+      GroupUploadStatus.modified when progress.isComplete => _UploadChip(
+        label: 'إعادة رفع',
+        icon: Icons.sync_rounded,
+        color: secondColor,
+        onTap: onUpload,
+      ),
+      GroupUploadStatus.notUploaded when progress.isComplete => _UploadChip(
+        label: 'رفع',
+        icon: Icons.cloud_upload_rounded,
+        color: primaryColor,
+        onTap: onUpload,
+      ),
+      _ => const Icon(
+        Icons.chevron_left_rounded,
+        color: grayLeftColor,
+      ),
+    };
+  }
+}
+
+class _UploadChip extends StatelessWidget {
+  const _UploadChip({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 4),
+            MyText(
+              label,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

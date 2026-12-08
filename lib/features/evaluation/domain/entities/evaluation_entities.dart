@@ -48,6 +48,18 @@ class EvaluationQuestion extends Equatable {
       [id, number, title, groupId, groupName, answer, isAnswered];
 }
 
+/// Upload state of one evaluation group relative to the server.
+enum GroupUploadStatus {
+  /// Group has never been uploaded.
+  notUploaded,
+
+  /// Group was uploaded and no answers changed since that upload.
+  uploaded,
+
+  /// Group was uploaded previously, then edited locally and needs re-upload.
+  modified,
+}
+
 /// How many questions of one group are answered.
 class EvaluationGroupProgress extends Equatable {
   const EvaluationGroupProgress({
@@ -55,19 +67,31 @@ class EvaluationGroupProgress extends Equatable {
     required this.groupName,
     required this.answeredCount,
     required this.totalCount,
+    this.uploadStatus = GroupUploadStatus.notUploaded,
   });
 
   final int groupId;
   final String groupName;
   final int answeredCount;
   final int totalCount;
+  final GroupUploadStatus uploadStatus;
 
   bool get isComplete => totalCount > 0 && answeredCount == totalCount;
+
+  bool get isUploaded => uploadStatus == GroupUploadStatus.uploaded;
+
+  bool get needsUpload => uploadStatus != GroupUploadStatus.uploaded;
 
   double get ratio => totalCount == 0 ? 0 : answeredCount / totalCount;
 
   @override
-  List<Object?> get props => [groupId, groupName, answeredCount, totalCount];
+  List<Object?> get props => [
+        groupId,
+        groupName,
+        answeredCount,
+        totalCount,
+        uploadStatus,
+      ];
 }
 
 class EvaluationGroupResult extends Equatable {

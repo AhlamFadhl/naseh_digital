@@ -62,10 +62,12 @@ class _EvaluationStartPageState extends State<EvaluationStartPage> {
   }
 
   void _start(BuildContext context, EvaluationState state) {
+    final cubit = context.read<EvaluationCubit>();
+    cubit.clearPendingCategory();
     if (state.hasQuestions) {
-      context.pushNamed(RouteNames.evaluationQuestion);
+      context.pushReplacementNamed(RouteNames.evaluationQuestion);
     } else {
-      context.read<EvaluationCubit>().ensureLoaded();
+      cubit.ensureLoaded();
     }
   }
 }

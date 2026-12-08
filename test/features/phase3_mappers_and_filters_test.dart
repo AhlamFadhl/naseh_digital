@@ -61,6 +61,30 @@ void main() {
   });
 
   group('ConsultationMapper', () {
+    test('maps category group_id from int, string, or null', () {
+      final fromInt = ConsultationMapper.categoryFromJson({
+        'cat_no': 5,
+        'cat_name': 'قانونية',
+        'cat_dscr': '',
+        'group_id': 6,
+      });
+      final fromString = ConsultationMapper.categoryFromJson({
+        'cat_no': 7,
+        'cat_name': 'تمويلية',
+        'cat_dscr': null,
+        'group_id': '3',
+      });
+      final missing = ConsultationMapper.categoryFromJson({
+        'cat_no': 9,
+        'cat_name': 'أخرى',
+      });
+
+      expect(fromInt.id, 5);
+      expect(fromInt.groupId, 6);
+      expect(fromString.groupId, 3);
+      expect(missing.groupId, isNull);
+    });
+
     test('maps a question without consultant or review', () {
       final c = ConsultationMapper.consultationFromJson(_questionJson());
       expect(c.id, 10);

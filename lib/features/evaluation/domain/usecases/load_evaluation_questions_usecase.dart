@@ -17,6 +17,9 @@ class LoadEvaluationQuestionsUseCase {
     };
   }
 
+  /// Reads the persisted per-group uploaded answer snapshots.
+  Map<int, Map<int, int?>> readUploadedGroups() => _drafts.readUploadedGroups();
+
   List<EvaluationQuestion> _applyDrafts(List<EvaluationQuestion> questions) {
     final drafts = _drafts.readAnswers();
     return [

@@ -44,6 +44,7 @@ class EvaluationRepositoryImpl
     required int userId,
     required Map<int, int?> answers,
     required double total,
+    bool isUpdate = false,
   }) {
     return guardVoid(() async {
       final now = DateTime.now().toString();
@@ -58,7 +59,7 @@ class EvaluationRepositoryImpl
                 'eva_id': entry.key,
                 'eva_result': entry.value,
                 'created_at': now,
-                'update_at': null,
+                'update_at': isUpdate ? now : null,
               },
           ],
           'result': total,

@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:naseh_digital/features/consultations/domain/entities/category.dart';
 import 'package:naseh_digital/features/evaluation/domain/entities/evaluation_entities.dart';
 import 'package:naseh_digital/features/evaluation/domain/services/evaluation_scoring.dart';
 import 'package:naseh_digital/features/evaluation/domain/usecases/get_evaluation_results_usecase.dart';
@@ -28,25 +29,85 @@ class EvaluationCubit extends Cubit<EvaluationState> {
   int _eventSeq = 0;
 
   /// Loads the questions once (and again after a failure).
-  Future<void> ensureLoaded() async {
+  /// When [targetGroupId] (or `state.pendingGroupId`) is provided, positions
+  /// the current index at that group's first unanswered question.
+  Future<void> ensureLoaded({int? targetGroupId}) async {
+    final desiredGroup = targetGroupId ?? state.pendingGroupId;
     final status = state.loadStatus;
-    if (status == EvaluationLoadStatus.ready ||
-        status == EvaluationLoadStatus.loading) {
+    if (status == EvaluationLoadStatus.ready) {
+      if (desiredGroup != null) {
+        goToGroup(desiredGroup);
+        emit(state.copyWith(clearPendingGroupId: true));
+      }
       return;
     }
-    emit(state.copyWith(loadStatus: EvaluationLoadStatus.loading));
+    if (status == EvaluationLoadStatus.loading) {
+      if (targetGroupId != null && targetGroupId != state.pendingGroupId) {
+        emit(state.copyWith(pendingGroupId: targetGroupId));
+      }
+      return;
+    }
+    emit(state.copyWith(
+      loadStatus: EvaluationLoadStatus.loading,
+      pendingGroupId: desiredGroup,
+    ));
     final result = await _loadQuestions();
     emit(result.fold(
-      onSuccess: (list) => state.copyWith(
-        loadStatus: EvaluationLoadStatus.ready,
-        questions: list,
-        index: 0,
-      ),
+      onSuccess: (list) {
+        final groupToOpen = targetGroupId ?? state.pendingGroupId;
+        final initialIndex = groupToOpen == null
+            ? 0
+            : _firstIndexOfGroupIn(list, groupToOpen);
+        return state.copyWith(
+          loadStatus: EvaluationLoadStatus.ready,
+          questions: list,
+          index: initialIndex == -1 ? 0 : initialIndex,
+          uploadedGroups: _loadQuestions.readUploadedGroups(),
+          clearPendingGroupId: true,
+        );
+      },
       onFailure: (f) => state.copyWith(
         loadStatus: EvaluationLoadStatus.failure,
         failure: f,
       ),
     ));
+  }
+
+  /// Prepares the evaluation flow for [category]'s required evaluation group.
+  Future<void> openGroupForCategory(Category category) async {
+    final groupId = category.groupId;
+    emit(state.copyWith(
+      pendingCategory: category,
+      pendingGroupId: groupId,
+    ));
+    if (state.loadStatus == EvaluationLoadStatus.ready) {
+      if (groupId != null) goToGroup(groupId);
+      emit(state.copyWith(clearPendingGroupId: true));
+      return;
+    }
+    await ensureLoaded(targetGroupId: groupId);
+  }
+
+  /// Clears any pending category-targeted evaluation context.
+  void clearPendingCategory() {
+    if (state.pendingCategory == null && state.pendingGroupId == null) return;
+    emit(state.copyWith(
+      clearPendingCategory: true,
+      clearPendingGroupId: true,
+    ));
+  }
+
+  /// Returns `true` when the user may start asking in [category].
+  /// When [category] is linked to an evaluation group, that specific group
+  /// must be uploaded; unlinked categories fall back to [isFullyEvaluated].
+  bool isCategoryUnlocked(
+    Category category, {
+    required bool isFullyEvaluated,
+  }) {
+    final groupId = category.groupId;
+    if (groupId == null) return isFullyEvaluated;
+    if (state.isGroupUploaded(groupId)) return true;
+    return _loadQuestions.readUploadedGroups().containsKey(groupId);
   }
 
   void selectAnswer(int? answer) {
@@ -81,8 +142,10 @@ class EvaluationCubit extends Cubit<EvaluationState> {
     return true;
   }
 
-  int _firstIndexOfGroup(int groupId) {
-    final questions = state.questions;
+  int _firstIndexOfGroup(int groupId) =>
+      _firstIndexOfGroupIn(state.questions, groupId);
+
+  int _firstIndexOfGroupIn(List<EvaluationQuestion> questions, int groupId) {
     final unanswered = questions.indexWhere(
       (q) => q.groupId == groupId && !q.isAnswered,
     );
@@ -104,9 +167,77 @@ class EvaluationCubit extends Cubit<EvaluationState> {
     ));
   }
 
+  /// Jumps to the first unanswered question of [groupId] and opens it.
+  void resumeIncompleteGroup(int groupId) {
+    if (!goToGroup(groupId)) return;
+    emit(state.copyWith(event: _event(EvaluationEventKind.openQuestion)));
+  }
+
+  /// Uploads (or re-uploads after editing) a single group's answers without
+  /// waiting for the rest of the evaluation to finish.
+  /// Requires every question in [groupId] to be answered first.
+  Future<bool> submitGroup(
+    int groupId, {
+    bool emitSuccessEvent = true,
+  }) async {
+    if (state.isGroupUploading(groupId)) return false;
+    if (!state.isGroupComplete(groupId)) {
+      emit(state.copyWith(
+        event: _event(EvaluationEventKind.groupIncomplete, groupId: groupId),
+      ));
+      return false;
+    }
+    final isUpdate = state.uploadedGroups.containsKey(groupId);
+    final uploading = {...state.uploadingGroupIds, groupId};
+    emit(state.copyWith(
+      isSubmitting: true,
+      uploadingGroupIds: uploading,
+    ));
+
+    final result = await _submitEvaluation.submitGroup(
+      groupId: groupId,
+      allQuestions: state.questions,
+      isUpdate: isUpdate,
+    );
+
+    final remainingUploading = {...state.uploadingGroupIds}..remove(groupId);
+    return result.fold(
+      onSuccess: (snapshot) {
+        final nextUploaded = {...state.uploadedGroups, groupId: snapshot};
+        emit(state.copyWith(
+          isSubmitting: remainingUploading.isNotEmpty,
+          uploadingGroupIds: remainingUploading,
+          uploadedGroups: nextUploaded,
+          event: emitSuccessEvent
+              ? _event(EvaluationEventKind.groupSubmitted, groupId: groupId)
+              : null,
+        ));
+        return true;
+      },
+      onFailure: (f) {
+        emit(state.copyWith(
+          isSubmitting: remainingUploading.isNotEmpty,
+          uploadingGroupIds: remainingUploading,
+          failure: f,
+          event: _event(EvaluationEventKind.submitFailed, groupId: groupId),
+        ));
+        return false;
+      },
+    );
+  }
+
   /// "Continue" / "Result" pressed on the group-finished screen.
+  /// Uploads the finished group first if it has not been saved or was edited.
   Future<void> continueFromFinish() async {
     if (state.isSubmitting) return;
+    final current = state.current;
+    if (current != null &&
+        state.groupUploadStatus(current.groupId) !=
+            GroupUploadStatus.uploaded) {
+      final ok = await submitGroup(current.groupId, emitSuccessEvent: false);
+      if (!ok) return;
+    }
+
     if (!state.isLastQuestion) {
       emit(state.copyWith(
         index: state.index + 1,
@@ -114,7 +245,33 @@ class EvaluationCubit extends Cubit<EvaluationState> {
       ));
       return;
     }
-    await _submit();
+    emit(state.copyWith(event: _event(EvaluationEventKind.openResult)));
+  }
+
+  /// Uploads the pending category's required group (if not yet uploaded) and
+  /// emits [EvaluationEventKind.openConsultation] to jump straight to asking.
+  Future<void> continueToPendingCategory() async {
+    if (state.isSubmitting) return;
+    final category = state.pendingCategory;
+    if (category == null) {
+      await continueFromFinish();
+      return;
+    }
+    final targetGroupId = category.groupId ?? state.current?.groupId;
+    if (targetGroupId != null &&
+        state.groupUploadStatus(targetGroupId) != GroupUploadStatus.uploaded) {
+      final ok = await submitGroup(targetGroupId, emitSuccessEvent: false);
+      if (!ok) return;
+    }
+    emit(state.copyWith(
+      clearPendingCategory: true,
+      clearPendingGroupId: true,
+      event: _event(
+        EvaluationEventKind.openConsultation,
+        groupId: targetGroupId ?? 0,
+        category: category,
+      ),
+    ));
   }
 
   Future<void> loadResults() async {
@@ -132,22 +289,6 @@ class EvaluationCubit extends Cubit<EvaluationState> {
     ));
   }
 
-  Future<void> _submit() async {
-    emit(state.copyWith(isSubmitting: true));
-    final result = await _submitEvaluation(state.questions);
-    emit(result.fold(
-      onSuccess: (_) => state.copyWith(
-        isSubmitting: false,
-        event: _event(EvaluationEventKind.openResult),
-      ),
-      onFailure: (f) => state.copyWith(
-        isSubmitting: false,
-        failure: f,
-        event: _event(EvaluationEventKind.submitFailed),
-      ),
-    ));
-  }
-
   EvaluationEvent _groupFinished(EvaluationQuestion question) {
     return _event(
       EvaluationEventKind.openGroupFinish,
@@ -160,12 +301,14 @@ class EvaluationCubit extends Cubit<EvaluationState> {
     EvaluationEventKind kind, {
     int groupId = 0,
     String groupName = '',
+    Category? category,
   }) {
     return EvaluationEvent(
       id: ++_eventSeq,
       kind: kind,
       groupId: groupId,
       groupName: groupName,
+      category: category,
     );
   }
 }

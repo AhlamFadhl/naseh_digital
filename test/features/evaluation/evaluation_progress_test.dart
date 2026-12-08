@@ -52,10 +52,14 @@ final _questions = [
 EvaluationCubit _buildCubit(
   List<EvaluationQuestion> questions, {
   _MockSave? save,
+  _MockSubmit? submit,
+  Map<int, Map<int, int?>> uploadedGroups = const {},
 }) {
   final load = _MockLoad();
   final saveMock = save ?? _MockSave();
+  final submitMock = submit ?? _MockSubmit();
   when(() => load()).thenAnswer((_) async => Success(questions));
+  when(() => load.readUploadedGroups()).thenReturn(uploadedGroups);
   when(() => saveMock(
         questionId: any(named: 'questionId'),
         answer: any(named: 'answer'),
@@ -63,7 +67,7 @@ EvaluationCubit _buildCubit(
   return EvaluationCubit(
     loadQuestions: load,
     saveDraft: saveMock,
-    submitEvaluation: _MockSubmit(),
+    submitEvaluation: submitMock,
     getResults: _MockResults(),
   );
 }
@@ -263,6 +267,104 @@ void main() {
 
         expect(find.text('question-page'), findsOneWidget);
         expect(cubit.state.current?.id, 3);
+      });
+    });
+
+    group('given groups have different upload statuses', () {
+      testWidgets(
+          'should only allow uploading complete groups and re-uploading after edit',
+          (tester) async {
+        final submit = _MockSubmit();
+        final allCompleteQuestions = [
+          _q(1, 1, 1, answer: answerYes),
+          _q(2, 2, 1, isAnswered: true),
+          _q(3, 3, 1, answer: answerNo),
+          _q(4, 1, 2, answer: answerNo),
+          _q(5, 2, 2, answer: answerYes),
+        ];
+        when(
+          () => submit.submitGroup(
+            groupId: 1,
+            allQuestions: any(named: 'allQuestions'),
+            isUpdate: false,
+          ),
+        ).thenAnswer(
+          (_) async => const Success({1: answerYes, 2: null, 3: answerNo}),
+        );
+        when(
+          () => submit.submitGroup(
+            groupId: 2,
+            allQuestions: any(named: 'allQuestions'),
+            isUpdate: true,
+          ),
+        ).thenAnswer((_) async => const Success({4: answerNo, 5: answerYes}));
+
+        // Group 1 is complete and not uploaded; Group 2 was uploaded with different answer for Q4 -> modified.
+        final cubit = _buildCubit(
+          allCompleteQuestions,
+          submit: submit,
+          uploadedGroups: const {
+            2: {4: answerYes, 5: answerYes},
+          },
+        );
+        addTearDown(cubit.close);
+
+        await _pumpProgressPage(tester, cubit);
+        await tester.pumpAndSettle();
+
+        expect(find.text('رفع'), findsOneWidget);
+        expect(find.text('إعادة رفع'), findsOneWidget);
+
+        await tester.tap(find.text('رفع'));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => submit.submitGroup(
+            groupId: 1,
+            allQuestions: any(named: 'allQuestions'),
+            isUpdate: false,
+          ),
+        ).called(1);
+
+        await tester.tap(find.text('إعادة رفع'));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => submit.submitGroup(
+            groupId: 2,
+            allQuestions: any(named: 'allQuestions'),
+            isUpdate: true,
+          ),
+        ).called(1);
+
+        expect(find.byIcon(Icons.cloud_done_rounded), findsNWidgets(2));
+      });
+
+      testWidgets('should hide upload chip and block submit for incomplete group',
+          (tester) async {
+        final submit = _MockSubmit();
+        // _questions has Group 1 with 2/3 answered (incomplete) and Group 2 with 2/2 answered.
+        final cubit = _buildCubit(
+          _questions,
+          submit: submit,
+          uploadedGroups: const {
+            2: {4: answerNo, 5: answerYes},
+          },
+        );
+        addTearDown(cubit.close);
+
+        await _pumpProgressPage(tester, cubit);
+        await tester.pumpAndSettle();
+
+        expect(find.text('رفع'), findsNothing);
+        expect(await cubit.submitGroup(1), isFalse);
+        verifyNever(
+          () => submit.submitGroup(
+            groupId: any(named: 'groupId'),
+            allQuestions: any(named: 'allQuestions'),
+            isUpdate: any(named: 'isUpdate'),
+          ),
+        );
       });
     });
   });

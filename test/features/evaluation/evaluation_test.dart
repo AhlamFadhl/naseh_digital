@@ -107,6 +107,10 @@ void main() {
       when(() => session.currentUser).thenReturn(user);
       when(() => session.updateCachedUser(any())).thenAnswer((_) async {});
       when(() => drafts.clear()).thenAnswer((_) async {});
+      when(() => drafts.saveAnswer(any(), any())).thenAnswer((_) async {});
+      when(() => drafts.markGroupUploaded(any(), any()))
+          .thenAnswer((_) async {});
+      when(() => drafts.readUploadedGroups()).thenReturn(const {});
     });
 
     test('sends answers and total, clears drafts, stores the score', () async {
@@ -145,6 +149,55 @@ void main() {
           await SubmitEvaluationUseCase(repo, drafts, session)(questions);
       expect((result as FailureResult).failure, isA<UnauthorizedFailure>());
     });
+
+    test('submitGroup sends only target group, marks uploaded, keeps drafts',
+        () async {
+      final twoGroups = [
+        q(1, 1, 1, answer: 1),
+        q(2, 2, 1, answer: 0),
+        q(3, 1, 2, answer: 1),
+      ];
+      when(() => repo.submit(
+            userId: 7,
+            answers: {1: 1, 2: 0},
+            total: 2.0,
+            isUpdate: false,
+          )).thenAnswer((_) async => const Success(null));
+
+      final result = await SubmitEvaluationUseCase(repo, drafts, session)
+          .submitGroup(groupId: 1, allQuestions: twoGroups);
+
+      expect((result as Success<Map<int, int?>>).data, {1: 1, 2: 0});
+      verify(() => drafts.markGroupUploaded(1, {1: 1, 2: 0})).called(1);
+      verifyNever(() => drafts.clear());
+      // Not all groups uploaded yet -> do not mark user as fully evaluated.
+      verifyNever(() => session.updateCachedUser(any()));
+    });
+
+    test('submitGroup updates cached user once all groups are uploaded',
+        () async {
+      final twoGroups = [
+        q(1, 1, 1, answer: 1),
+        q(2, 1, 2, answer: 1),
+      ];
+      when(() => drafts.readUploadedGroups()).thenReturn(const {
+        1: {1: 1},
+      });
+      when(() => repo.submit(
+            userId: 7,
+            answers: {2: 1},
+            total: 2.0,
+            isUpdate: false,
+          )).thenAnswer((_) async => const Success(null));
+
+      final result = await SubmitEvaluationUseCase(repo, drafts, session)
+          .submitGroup(groupId: 2, allQuestions: twoGroups);
+
+      expect(result, isA<Success<Map<int, int?>>>());
+      verify(() => session.updateCachedUser(
+            user.copyWith(evaluationResult: 2.0),
+          )).called(1);
+    });
   });
 
   group('EvaluationCubit', () {
@@ -164,10 +217,24 @@ void main() {
       submit = _MockSubmit();
       results = _MockResults();
       when(() => load()).thenAnswer((_) async => Success(questions));
+      when(() => load.readUploadedGroups()).thenReturn(const {});
       when(() => save(
             questionId: any(named: 'questionId'),
             answer: any(named: 'answer'),
           )).thenAnswer((_) async {});
+      when(() => submit.submitGroup(
+            groupId: any(named: 'groupId'),
+            allQuestions: any(named: 'allQuestions'),
+            isUpdate: any(named: 'isUpdate'),
+          )).thenAnswer((invocation) async {
+        final gid = invocation.namedArguments[#groupId] as int;
+        final all =
+            invocation.namedArguments[#allQuestions] as List<EvaluationQuestion>;
+        return Success({
+          for (final item in all.where((e) => e.groupId == gid))
+            item.id: item.answer,
+        });
+      });
     });
 
     EvaluationCubit build() => EvaluationCubit(
@@ -237,58 +304,102 @@ void main() {
     );
 
     blocTest<EvaluationCubit, EvaluationState>(
-      'continueFromFinish moves on, previous goes back',
+      'continueFromFinish uploads finished group and moves on, previous goes back',
       build: build,
       act: (cubit) async {
         await cubit.ensureLoaded();
         for (var i = 0; i < 10; i++) {
+          cubit.selectAnswer(answerYes);
           await cubit.next();
         }
         await cubit.continueFromFinish();
         expect(cubit.state.index, 10);
         expect(cubit.state.event?.kind, EvaluationEventKind.openQuestion);
+        expect(cubit.state.groupUploadStatus(1), GroupUploadStatus.uploaded);
         cubit.previousFromFinish();
       },
       verify: (cubit) {
         expect(cubit.state.index, 9);
+        verify(() => submit.submitGroup(
+              groupId: 1,
+              allQuestions: any(named: 'allQuestions'),
+              isUpdate: false,
+            )).called(1);
       },
     );
 
     blocTest<EvaluationCubit, EvaluationState>(
-      'on the last question continueFromFinish submits and opens the result',
-      setUp: () => when(() => submit(any()))
-          .thenAnswer((_) async => const Success(3.0)),
+      'editing a saved group marks it modified and allows re-upload',
       build: build,
       act: (cubit) async {
         await cubit.ensureLoaded();
         for (var i = 0; i < 10; i++) {
+          cubit.selectAnswer(answerYes);
+          await cubit.next();
+        }
+        await cubit.submitGroup(1);
+        expect(cubit.state.groupUploadStatus(1), GroupUploadStatus.uploaded);
+
+        cubit.selectAnswer(answerNo);
+        expect(cubit.state.groupUploadStatus(1), GroupUploadStatus.modified);
+
+        await cubit.submitGroup(1);
+      },
+      verify: (cubit) {
+        expect(cubit.state.groupUploadStatus(1), GroupUploadStatus.uploaded);
+        verify(() => submit.submitGroup(
+              groupId: 1,
+              allQuestions: any(named: 'allQuestions'),
+              isUpdate: true,
+            )).called(1);
+      },
+    );
+
+    blocTest<EvaluationCubit, EvaluationState>(
+      'on the last question continueFromFinish submits group and opens the result',
+      build: build,
+      act: (cubit) async {
+        await cubit.ensureLoaded();
+        for (var i = 0; i < 10; i++) {
+          cubit.selectAnswer(answerYes);
           await cubit.next();
         }
         await cubit.continueFromFinish();
+        cubit.selectAnswer(answerYes);
         await cubit.next();
         await cubit.continueFromFinish();
       },
       verify: (cubit) {
         expect(cubit.state.isSubmitting, isFalse);
         expect(cubit.state.event?.kind, EvaluationEventKind.openResult);
+        verify(() => submit.submitGroup(
+              groupId: 2,
+              allQuestions: any(named: 'allQuestions'),
+              isUpdate: false,
+            )).called(1);
       },
     );
 
     blocTest<EvaluationCubit, EvaluationState>(
-      'submit failure raises submitFailed',
-      setUp: () => when(() => submit(any())).thenAnswer(
+      'submit failure raises submitFailed and blocks advancing',
+      setUp: () => when(() => submit.submitGroup(
+            groupId: any(named: 'groupId'),
+            allQuestions: any(named: 'allQuestions'),
+            isUpdate: any(named: 'isUpdate'),
+          )).thenAnswer(
         (_) async => const FailureResult(NetworkFailure()),
       ),
       build: build,
       act: (cubit) async {
         await cubit.ensureLoaded();
         for (var i = 0; i < 10; i++) {
+          cubit.selectAnswer(answerYes);
           await cubit.next();
         }
         await cubit.continueFromFinish();
-        await cubit.continueFromFinish();
       },
       verify: (cubit) {
+        expect(cubit.state.index, 9);
         expect(cubit.state.event?.kind, EvaluationEventKind.submitFailed);
         expect(cubit.state.failure, const NetworkFailure());
       },

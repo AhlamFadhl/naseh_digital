@@ -24,8 +24,35 @@ class EvaluationQuestionPage extends StatelessWidget {
           c.event?.kind == EvaluationEventKind.openGroupFinish,
       listener: _onEvent,
       builder: (context, state) {
+        if (state.loadStatus == EvaluationLoadStatus.failure) {
+          return Scaffold(
+            appBar: buildEvaluationAppBar(context, title: 'تقييم المشروع'),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const MyText('تعذر تحميل الأسئلة', fontSize: 16),
+                    const SizedBox(height: 20),
+                    MyButton(
+                      title: 'إعادة المحاولة',
+                      onTap: () =>
+                          context.read<EvaluationCubit>().ensureLoaded(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
         final question = state.current;
-        if (question == null) return const Scaffold();
+        if (question == null) {
+          return Scaffold(
+            appBar: buildEvaluationAppBar(context, title: 'تقييم المشروع'),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
         return Scaffold(
           appBar: buildEvaluationAppBar(context, title: 'تقييم المشروع'),
           body: SingleChildScrollView(
@@ -39,7 +66,7 @@ class EvaluationQuestionPage extends StatelessWidget {
 
   void _onEvent(BuildContext context, EvaluationState state) {
     final event = state.event!;
-    context.goNamed(
+    context.pushReplacementNamed(
       RouteNames.evaluationFinish,
       pathParameters: {
         'grpNo': '${event.groupId}',
