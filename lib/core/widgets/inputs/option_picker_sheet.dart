@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:naseh_digital/core/theme/app_colors.dart';
-import 'package:naseh_digital/core/widgets/my_button.dart';
 
-/// Bottom sheet listing [values]; pops with the chosen string.
-class OptionPickerSheet extends StatefulWidget {
+/// Bottom sheet listing [values]; pops immediately with the tapped string.
+class OptionPickerSheet extends StatelessWidget {
   const OptionPickerSheet({
     super.key,
     required this.values,
@@ -14,18 +13,6 @@ class OptionPickerSheet extends StatefulWidget {
   final List<String> values;
   final String? selectedValue;
   final String? title;
-
-  @override
-  State<OptionPickerSheet> createState() => _OptionPickerSheetState();
-}
-
-class _OptionPickerSheetState extends State<OptionPickerSheet> {
-  late int _selectedIndex = _initialIndex();
-
-  int _initialIndex() {
-    final index = widget.values.indexOf(widget.selectedValue ?? '');
-    return index < 0 ? 0 : index;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,26 +29,17 @@ class _OptionPickerSheetState extends State<OptionPickerSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const _GrabHandle(),
-            if (widget.title != null) _Title(text: widget.title!),
-            for (var i = 0; i < widget.values.length; i++) _option(i),
-            MyButton(title: 'اختيار', onTap: _confirm),
+            if (title != null) _Title(text: title!),
+            for (final value in values)
+              _OptionRow(
+                label: value,
+                isSelected: value == selectedValue,
+                onTap: () => Navigator.pop(context, value),
+              ),
           ],
         ),
       ),
     );
-  }
-
-  Widget _option(int index) {
-    return _OptionRow(
-      label: widget.values[index],
-      isSelected: index == _selectedIndex,
-      onTap: () => setState(() => _selectedIndex = index),
-    );
-  }
-
-  void _confirm() {
-    if (widget.values.isEmpty) return Navigator.pop(context);
-    Navigator.pop(context, widget.values[_selectedIndex]);
   }
 }
 
