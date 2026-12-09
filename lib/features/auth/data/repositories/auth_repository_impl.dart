@@ -47,8 +47,16 @@ class AuthRepositoryImpl with RepositoryGuard implements AuthRepository {
   }
 
   @override
-  Future<Result<void>> checkEmailAvailability(String email) {
-    return guardVoid(() => _remote.checkEmail(email));
+  Future<Result<String?>> checkEmailAvailability(String email) {
+    return guard(() => _remote.checkEmail(email));
+  }
+
+  @override
+  Future<Result<void>> verifyEmail({
+    required String email,
+    required String code,
+  }) {
+    return guardVoid(() => _remote.verifyEmail(email: email, code: code));
   }
 
   @override

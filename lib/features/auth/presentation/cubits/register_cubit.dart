@@ -8,22 +8,26 @@ import 'package:naseh_digital/features/auth/domain/entities/project_info.dart';
 import 'package:naseh_digital/features/auth/domain/entities/user.dart';
 import 'package:naseh_digital/features/auth/domain/usecases/check_email_availability_usecase.dart';
 import 'package:naseh_digital/features/auth/domain/usecases/register_user_usecase.dart';
+import 'package:naseh_digital/features/auth/domain/usecases/verify_email_usecase.dart';
 import 'package:naseh_digital/features/auth/presentation/cubits/register_state.dart';
 
-/// Drives the two-step registration wizard (account, then project).
+/// Drives the registration wizard (account, email verification, then project).
 class RegisterCubit extends Cubit<RegisterState> {
   RegisterCubit({
     required CheckEmailAvailabilityUseCase checkEmailAvailability,
+    required VerifyEmailUseCase verifyEmail,
     required RegisterUserUseCase registerUser,
     required GoogleAuthStrategy googleStrategy,
     required LocationLookupService lookup,
   }) : _checkEmailAvailability = checkEmailAvailability,
+       _verifyEmailUseCase = verifyEmail,
        _registerUser = registerUser,
        _googleStrategy = googleStrategy,
        _lookup = lookup,
        super(const RegisterState());
 
   final CheckEmailAvailabilityUseCase _checkEmailAvailability;
+  final VerifyEmailUseCase _verifyEmailUseCase;
   final RegisterUserUseCase _registerUser;
   final GoogleAuthStrategy _googleStrategy;
   final LocationLookupService _lookup;
@@ -32,16 +36,75 @@ class RegisterCubit extends Cubit<RegisterState> {
     required String email,
     required String username,
     required String password,
-  }) {
+  }) async {
+    if (state.isCheckingEmail) return;
     emit(
       state.copyWith(
         email: email,
         username: username,
         password: password,
         provider: platformProvider,
+        status: RegisterStatus.checkingEmail,
       ),
     );
-    return _verifyEmail(email);
+    final result = await _checkEmailAvailability(email);
+    emit(
+      result.fold(
+        onSuccess:
+            (message) => state.copyWith(
+              status: RegisterStatus.emailAvailable,
+              message: message,
+            ),
+        onFailure:
+            (failure) => state.copyWith(
+              status: RegisterStatus.failure,
+              failure: failure,
+            ),
+      ),
+    );
+  }
+
+  Future<void> verifyEmailCode(String code) async {
+    if (state.isVerifyingCode || state.isSubmitting) return;
+    emit(state.copyWith(status: RegisterStatus.verifyingCode));
+    final verifyResult = await _verifyEmailUseCase(
+      email: state.email,
+      code: code,
+    );
+    switch (verifyResult) {
+      case FailureResult(:final failure):
+        emit(state.copyWith(status: RegisterStatus.failure, failure: failure));
+        return;
+      case Success():
+        break;
+    }
+    emit(state.copyWith(status: RegisterStatus.submitting));
+    final params = _buildParams(
+      state.ownerName,
+      state.projectName,
+      state.projectIdea,
+    );
+    emit(_stateFromResult(await _registerUser(params)));
+  }
+
+  Future<void> resendVerificationCode() async {
+    if (state.isResendingCode || state.email.isEmpty) return;
+    emit(state.copyWith(status: RegisterStatus.resendingCode));
+    final result = await _checkEmailAvailability(state.email);
+    emit(
+      result.fold(
+        onSuccess:
+            (message) => state.copyWith(
+              status: RegisterStatus.codeResent,
+              message: message,
+            ),
+        onFailure:
+            (failure) => state.copyWith(
+              status: RegisterStatus.failure,
+              failure: failure,
+            ),
+      ),
+    );
   }
 
   Future<void> signUpWithGoogle() async {
@@ -109,6 +172,18 @@ class RegisterCubit extends Cubit<RegisterState> {
           failure: const ValidationFailure('أكمل بيانات المشروع'),
         ),
       );
+      return;
+    }
+    emit(
+      state.copyWith(
+        ownerName: ownerName,
+        projectName: projectName,
+        projectIdea: projectIdea,
+        status: RegisterStatus.initial,
+      ),
+    );
+    if (state.provider == platformProvider) {
+      emit(state.copyWith(status: RegisterStatus.verificationCodeSent));
       return;
     }
     emit(state.copyWith(status: RegisterStatus.submitting));

@@ -13,6 +13,7 @@ import 'package:naseh_digital/features/auth/presentation/pages/first_page.dart';
 import 'package:naseh_digital/features/auth/presentation/pages/login_page.dart';
 import 'package:naseh_digital/features/auth/presentation/pages/new_password_page.dart';
 import 'package:naseh_digital/features/auth/presentation/pages/project_setup_page.dart';
+import 'package:naseh_digital/features/auth/presentation/pages/register_email_verification_page.dart';
 import 'package:naseh_digital/features/auth/presentation/pages/register_page.dart';
 import 'package:naseh_digital/features/auth/presentation/pages/verification_code_page.dart';
 import 'package:naseh_digital/features/consultations/domain/entities/category.dart';
@@ -120,6 +121,10 @@ abstract final class AppRouter {
     ),
     _route(RouteNames.login, (context, state) => const LoginPage()),
     _route(RouteNames.register, (context, state) => const RegisterPage()),
+    _route(
+      RouteNames.registerVerification,
+      (context, state) => const RegisterEmailVerificationPage(),
+    ),
     _route(
       RouteNames.createProject,
       (context, state) => const ProjectSetupPage(),

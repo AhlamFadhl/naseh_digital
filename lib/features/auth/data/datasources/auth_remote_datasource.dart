@@ -7,7 +7,9 @@ import 'package:naseh_digital/features/auth/data/models/user_dto.dart';
 abstract class AuthRemoteDataSource {
   Future<UserDto> login(Map<String, dynamic> payload);
 
-  Future<void> checkEmail(String email);
+  Future<String?> checkEmail(String email);
+
+  Future<void> verifyEmail({required String email, required String code});
 
   Future<UserDto> register(Map<String, dynamic> payload);
 
@@ -36,10 +38,23 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<void> checkEmail(String email) async {
+  Future<String?> checkEmail(String email) async {
     final data = await _client.post(
       ApiEndpoints.checkEmail,
       data: {'usr_email': email},
+    );
+    final body = ensureApiSuccess(data);
+    return body['message']?.toString();
+  }
+
+  @override
+  Future<void> verifyEmail({
+    required String email,
+    required String code,
+  }) async {
+    final data = await _client.post(
+      ApiEndpoints.verifyEmail,
+      data: {'usr_email': email, 'code': code},
     );
     ensureApiSuccess(data);
   }

@@ -78,7 +78,10 @@ class _ProjectSetupPageState extends State<ProjectSetupPage> {
   }
 
   void _onStateChanged(BuildContext context, RegisterState state) {
-    if (state.status == RegisterStatus.success) {
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    if (state.status == RegisterStatus.verificationCodeSent) {
+      context.pushNamed(RouteNames.registerVerification);
+    } else if (state.status == RegisterStatus.success) {
       context.read<RegisterCubit>().reset();
       context.goNamed(RouteNames.evaluation);
     } else if (state.status == RegisterStatus.failure) {

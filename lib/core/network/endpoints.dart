@@ -3,6 +3,7 @@ abstract final class ApiEndpoints {
   static const String login = 'user/login';
   static const String register = 'user/new';
   static const String checkEmail = 'email/check';
+  static const String verifyEmail = 'email/verify';
   static const String sendVerificationCode = 'send/verificationcode';
   static const String checkVerificationCode = 'check/verificationcode';
   static const String newPassword = 'user/new/password';

@@ -67,6 +67,7 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   void _onStateChanged(BuildContext context, RegisterState state) {
+    if (ModalRoute.of(context)?.isCurrent != true) return;
     if (state.status == RegisterStatus.emailAvailable) {
       context.pushNamed(RouteNames.createProject);
     } else if (state.status == RegisterStatus.failure) {

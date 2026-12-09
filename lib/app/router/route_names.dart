@@ -3,6 +3,7 @@ abstract final class RouteNames {
   static const String first = 'first';
   static const String login = 'login';
   static const String register = 'register';
+  static const String registerVerification = 'register_verification';
   static const String createProject = 'create_project';
   static const String enterEmail = 'enter_email';
   static const String verificationCode = 'verification_code';

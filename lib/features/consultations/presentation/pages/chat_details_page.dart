@@ -59,20 +59,22 @@ class _ChatDetailsViewState extends State<_ChatDetailsView> {
     return BlocConsumer<ChatDetailsCubit, ChatDetailsState>(
       listenWhen: _shouldListen,
       listener: _onStateChanged,
-      builder: (context, state) => Scaffold(
-        appBar: buildChatAppBar(
-          consultation: state.consultation,
-          onFavorite: context.read<ChatDetailsCubit>().toggleFavorite,
-          onRate: () => _showRatingDialog(context),
-          onBack: context.pop,
-        ),
-        body: _buildBody(context, state),
-      ),
+      builder:
+          (context, state) => Scaffold(
+            appBar: buildChatAppBar(
+              consultation: state.consultation,
+              onFavorite: context.read<ChatDetailsCubit>().toggleFavorite,
+              onRate: () => _showRatingDialog(context),
+              onBack: context.pop,
+            ),
+            body: _buildBody(context, state),
+          ),
     );
   }
 
   bool _shouldListen(ChatDetailsState previous, ChatDetailsState current) {
-    final becameLoaded = previous.loadStatus != current.loadStatus &&
+    final becameLoaded =
+        previous.loadStatus != current.loadStatus &&
         current.loadStatus == ChatLoadStatus.loaded;
     final addedReply = current.replies.length > previous.replies.length;
     return becameLoaded || addedReply || previous.notice != current.notice;
@@ -119,12 +121,13 @@ class _ChatDetailsViewState extends State<_ChatDetailsView> {
     final postponed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => BlocProvider.value(
-        value: cubit,
-        child: RatingDialog(
-          initialRating: cubit.state.consultation.rating ?? 0,
-        ),
-      ),
+      builder:
+          (_) => BlocProvider.value(
+            value: cubit,
+            child: RatingDialog(
+              initialRating: cubit.state.consultation.rating ?? 0,
+            ),
+          ),
     );
     _ratingDialogOpen = false;
     if (postponed == true) _ratingPostponed = true;
@@ -135,11 +138,11 @@ class _ChatDetailsViewState extends State<_ChatDetailsView> {
     return Column(
       children: [
         Expanded(child: _messages(state)),
-        if (state.loadStatus == ChatLoadStatus.loading)
+        /* if (state.loadStatus == ChatLoadStatus.loading)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 10),
             child: Center(child: CircularProgressIndicator()),
-          ),
+          ),*/
         if (state.canReply)
           _inputBar(cubit, state)
         else
@@ -153,10 +156,11 @@ class _ChatDetailsViewState extends State<_ChatDetailsView> {
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: ListView.separated(
         controller: _scrollController,
-        itemBuilder: (_, index) => MessageBubble(
-          reply: state.replies[index],
-          voicePlayer: _voicePlayer,
-        ),
+        itemBuilder:
+            (_, index) => MessageBubble(
+              reply: state.replies[index],
+              voicePlayer: _voicePlayer,
+            ),
         separatorBuilder: (_, __) => const SizedBox(height: 20),
         itemCount: state.replies.length,
       ),

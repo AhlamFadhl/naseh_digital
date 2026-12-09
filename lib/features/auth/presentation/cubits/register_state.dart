@@ -7,6 +7,11 @@ enum RegisterStatus {
   initial,
   checkingEmail,
   emailAvailable,
+  verificationCodeSent,
+  verifyingCode,
+  emailVerified,
+  resendingCode,
+  codeResent,
   submitting,
   success,
   failure,
@@ -19,12 +24,16 @@ class RegisterState extends Equatable {
     this.username = '',
     this.password = '',
     this.provider = platformProvider,
+    this.ownerName = '',
+    this.projectName = '',
+    this.projectIdea = '',
     this.location,
     this.city,
     this.directorate,
     this.age,
     this.type,
     this.directorates = const [],
+    this.message,
     this.failure,
   });
 
@@ -33,15 +42,21 @@ class RegisterState extends Equatable {
   final String username;
   final String password;
   final String provider;
+  final String ownerName;
+  final String projectName;
+  final String projectIdea;
   final LocationOption? location;
   final CityOption? city;
   final DirectorateOption? directorate;
   final ProjectAgeOption? age;
   final ProjectTypeOption? type;
   final List<DirectorateOption> directorates;
+  final String? message;
   final AppFailure? failure;
 
   bool get isCheckingEmail => status == RegisterStatus.checkingEmail;
+  bool get isVerifyingCode => status == RegisterStatus.verifyingCode;
+  bool get isResendingCode => status == RegisterStatus.resendingCode;
   bool get isSubmitting => status == RegisterStatus.submitting;
 
   bool get hasCompleteProjectSelection =>
@@ -57,6 +72,9 @@ class RegisterState extends Equatable {
     String? username,
     String? password,
     String? provider,
+    String? ownerName,
+    String? projectName,
+    String? projectIdea,
     LocationOption? location,
     CityOption? city,
     DirectorateOption? directorate,
@@ -64,6 +82,7 @@ class RegisterState extends Equatable {
     ProjectAgeOption? age,
     ProjectTypeOption? type,
     List<DirectorateOption>? directorates,
+    String? message,
     AppFailure? failure,
   }) {
     return RegisterState(
@@ -72,12 +91,16 @@ class RegisterState extends Equatable {
       username: username ?? this.username,
       password: password ?? this.password,
       provider: provider ?? this.provider,
+      ownerName: ownerName ?? this.ownerName,
+      projectName: projectName ?? this.projectName,
+      projectIdea: projectIdea ?? this.projectIdea,
       location: location ?? this.location,
       city: city ?? this.city,
       directorate: clearDirectorate ? null : directorate ?? this.directorate,
       age: age ?? this.age,
       type: type ?? this.type,
       directorates: directorates ?? this.directorates,
+      message: message,
       failure: failure,
     );
   }
@@ -89,12 +112,16 @@ class RegisterState extends Equatable {
         username,
         password,
         provider,
+        ownerName,
+        projectName,
+        projectIdea,
         location,
         city,
         directorate,
         age,
         type,
         directorates,
+        message,
         failure,
       ];
 }

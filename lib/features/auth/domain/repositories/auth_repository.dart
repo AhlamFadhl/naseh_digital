@@ -5,7 +5,12 @@ import 'package:naseh_digital/features/auth/domain/entities/user.dart';
 abstract class AuthRepository {
   Future<Result<User>> login(LoginCredentials credentials);
 
-  Future<Result<void>> checkEmailAvailability(String email);
+  Future<Result<String?>> checkEmailAvailability(String email);
+
+  Future<Result<void>> verifyEmail({
+    required String email,
+    required String code,
+  });
 
   Future<Result<User>> register(RegisterParams params);
 

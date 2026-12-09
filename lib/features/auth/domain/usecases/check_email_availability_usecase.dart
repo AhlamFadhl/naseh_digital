@@ -6,6 +6,6 @@ class CheckEmailAvailabilityUseCase {
 
   final AuthRepository _repository;
 
-  Future<Result<void>> call(String email) =>
+  Future<Result<String?>> call(String email) =>
       _repository.checkEmailAvailability(email);
 }

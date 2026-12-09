@@ -86,6 +86,7 @@ import 'package:naseh_digital/features/auth/domain/usecases/logout_user_usecase.
 import 'package:naseh_digital/features/auth/domain/usecases/register_user_usecase.dart';
 import 'package:naseh_digital/features/auth/domain/usecases/send_verification_code_usecase.dart';
 import 'package:naseh_digital/features/auth/domain/usecases/set_new_password_usecase.dart';
+import 'package:naseh_digital/features/auth/domain/usecases/verify_email_usecase.dart';
 import 'package:naseh_digital/features/auth/domain/usecases/verify_reset_code_usecase.dart';
 import 'package:naseh_digital/features/auth/presentation/cubits/login_cubit.dart';
 import 'package:naseh_digital/features/auth/presentation/cubits/register_cubit.dart';
@@ -197,6 +198,7 @@ void _registerAuthUseCases() {
     )
     ..registerLazySingleton(() => LoginWithStrategyUseCase(sl()))
     ..registerLazySingleton(() => CheckEmailAvailabilityUseCase(sl()))
+    ..registerLazySingleton(() => VerifyEmailUseCase(sl()))
     ..registerLazySingleton(
       () => RegisterUserUseCase(sl<AuthRepository>(), sl<SessionManager>()),
     )
@@ -214,6 +216,7 @@ void _registerAuthCubits() {
     ..registerFactory(
       () => RegisterCubit(
         checkEmailAvailability: sl(),
+        verifyEmail: sl(),
         registerUser: sl(),
         googleStrategy: sl(),
         lookup: sl(),
