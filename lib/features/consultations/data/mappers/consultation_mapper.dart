@@ -1,17 +1,37 @@
 import 'package:naseh_digital/features/advisors/data/mappers/consultant_mapper.dart';
+import 'package:naseh_digital/features/advisors/domain/entities/consultant.dart';
 import 'package:naseh_digital/features/consultations/domain/entities/category.dart';
 import 'package:naseh_digital/features/consultations/domain/entities/chat_reply.dart';
 import 'package:naseh_digital/features/consultations/domain/entities/consultation.dart';
 
 /// Maps backend JSON (`cat_*`, `qst_*`, `rsp_*`) to consultation entities.
 abstract final class ConsultationMapper {
-  static Category categoryFromJson(Map<String, dynamic> json) {
+  static Category categoryFromJson(
+    Map<String, dynamic> json, {
+    bool includeConsultants = true,
+  }) {
     return Category(
       id: json['cat_no'] as int,
-      name: json['cat_name'] as String,
+      name: (json['cat_name'] as String?) ?? '',
       description: (json['cat_dscr'] as String?) ?? '',
       groupId: _parseOptionalInt(json['group_id']),
+      consultants: includeConsultants
+          ? _parseConsultants(json['consultants'])
+          : const [],
     );
+  }
+
+  static List<Consultant> _parseConsultants(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(
+          (item) => ConsultantMapper.fromJson(
+            item,
+            includeCategories: false,
+          ),
+        )
+        .toList();
   }
 
   static Consultation consultationFromJson(Map<String, dynamic> json) {

@@ -7,6 +7,7 @@ import 'package:naseh_digital/app/router/route_names.dart';
 import 'package:naseh_digital/core/di/injection_container.dart';
 import 'package:naseh_digital/core/result/result.dart';
 import 'package:naseh_digital/core/storage/session_manager.dart';
+import 'package:naseh_digital/features/advisors/domain/entities/consultant.dart';
 import 'package:naseh_digital/features/consultations/domain/entities/category.dart';
 import 'package:naseh_digital/features/consultations/presentation/widgets/category_card.dart';
 import 'package:naseh_digital/features/evaluation/domain/entities/evaluation_entities.dart';
@@ -63,6 +64,7 @@ Future<void> _pumpCard(
   required Category category,
   required EvaluationCubit cubit,
   void Function(Category?)? onAskOpened,
+  void Function(Category?)? onConsultantsOpened,
 }) {
   final router = GoRouter(
     initialLocation: '/home',
@@ -78,6 +80,15 @@ Future<void> _pumpCard(
             ),
           ),
         ),
+      ),
+      GoRoute(
+        path: '/${RouteNames.categoryConsultants}',
+        name: RouteNames.categoryConsultants,
+        builder: (_, state) {
+          final extra = state.extra as Category?;
+          onConsultantsOpened?.call(extra);
+          return Scaffold(body: Text('consultants-${extra?.name}'));
+        },
       ),
       GoRoute(
         path: '/${RouteNames.askConsultation}',
@@ -205,6 +216,39 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('ask-عامة'), findsOneWidget);
+    });
+
+    testWidgets(
+        'opens CategoryConsultantsPage when unlocked category has linked consultants',
+        (tester) async {
+      final cubit = _buildCubit(uploadedGroups: const {
+        6: {61: answerYes},
+      });
+      addTearDown(cubit.close);
+
+      const categoryWithConsultants = Category(
+        id: 5,
+        name: 'قانونية',
+        groupId: 6,
+        consultants: [
+          Consultant(id: 1, name: 'محمد عمر البان', image: 'img1.jpg'),
+        ],
+      );
+
+      Category? opened;
+      await _pumpCard(
+        tester,
+        category: categoryWithConsultants,
+        cubit: cubit,
+        onConsultantsOpened: (c) => opened = c,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('قانونية'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('consultants-قانونية'), findsOneWidget);
+      expect(opened, categoryWithConsultants);
     });
   });
 }

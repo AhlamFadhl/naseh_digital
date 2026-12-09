@@ -11,6 +11,7 @@ abstract final class RouteNames {
   static const String evaluation = 'evaluation';
   static const String home = 'home';
   static const String categories = 'categories';
+  static const String categoryConsultants = 'category_consultants';
   static const String askConsultation = 'ask_consultation';
   static const String sentQuestion = 'sent_question';
   static const String chatsList = 'chats_list';

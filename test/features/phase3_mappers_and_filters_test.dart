@@ -3,8 +3,10 @@ import 'package:naseh_digital/features/advisors/data/mappers/consultant_mapper.d
 import 'package:naseh_digital/features/advisors/domain/entities/consultant.dart';
 import 'package:naseh_digital/features/advisors/domain/usecases/filter_consultants_usecase.dart';
 import 'package:naseh_digital/features/consultations/data/mappers/consultation_mapper.dart';
+import 'package:naseh_digital/features/consultations/domain/entities/category.dart';
 import 'package:naseh_digital/features/consultations/domain/entities/consultation.dart';
 import 'package:naseh_digital/features/consultations/domain/strategies/chat_filter_strategy.dart';
+import 'package:naseh_digital/features/home/data/mappers/home_mapper.dart';
 
 const _consultantJson = <String, dynamic>{
   'cnslt_id': 3,
@@ -57,6 +59,37 @@ void main() {
       expect(c.rating, 0);
       expect(c.consultationCount, 0);
       expect(c.qualifications, isEmpty);
+      expect(c.categories, isEmpty);
+    });
+
+    test('maps cnslt_experience_year and linked categories', () {
+      final c = ConsultantMapper.fromJson({
+        'cnslt_id': 1,
+        'cnslt_name': 'محمد عمر البان',
+        'cnslt_email': 'mban9000@gmail.com',
+        'cnslt_phone': '778899525',
+        'cnslt_image': 'img1.jpg',
+        'cnslt_specialization': 'مدرب واستشاري في ريادة الأعمال',
+        'cnslt_qualifications': '',
+        'cnslt_description': 'خبرة اكثر من ١٦ سنة',
+        'cnslt_experience_year': 16,
+        'cnslt_active': 1,
+        'cnslt_rate': '4.7',
+        'cnslt_count': 332,
+        'categories': [
+          {'cat_no': 1, 'cat_name': 'تسويقية'},
+          {'cat_no': 2, 'cat_name': 'مالية'},
+        ],
+      });
+
+      expect(c.id, 1);
+      expect(c.experienceYears, '16');
+      expect(c.rating, 4.7);
+      expect(c.consultationCount, 332);
+      expect(c.categories, const [
+        Category(id: 1, name: 'تسويقية'),
+        Category(id: 2, name: 'مالية'),
+      ]);
     });
   });
 
@@ -81,8 +114,39 @@ void main() {
 
       expect(fromInt.id, 5);
       expect(fromInt.groupId, 6);
+      expect(fromInt.consultants, isEmpty);
       expect(fromString.groupId, 3);
       expect(missing.groupId, isNull);
+    });
+
+    test('maps category linked consultants', () {
+      final category = ConsultationMapper.categoryFromJson({
+        'cat_no': 1,
+        'cat_name': 'تسويقية',
+        'cat_dscr': '',
+        'group_id': 1,
+        'consultants': [
+          {
+            'cnslt_id': 1,
+            'cnslt_name': 'محمد عمر البان',
+            'cnslt_image': 'img1.jpg',
+            'cnslt_specialization': 'مدرب واستشاري في ريادة الأعمال',
+            'cnslt_experience_year': 16,
+          },
+        ],
+      });
+
+      expect(category.id, 1);
+      expect(category.groupId, 1);
+      expect(category.consultants, const [
+        Consultant(
+          id: 1,
+          name: 'محمد عمر البان',
+          image: 'img1.jpg',
+          specialization: 'مدرب واستشاري في ريادة الأعمال',
+          experienceYears: '16',
+        ),
+      ]);
     });
 
     test('maps a question without consultant or review', () {
@@ -162,5 +226,49 @@ void main() {
     test('all', () => expect(ids(ChatFilter.all), [1, 2, 3]));
     test('unread', () => expect(ids(ChatFilter.unread), [2]));
     test('favorites', () => expect(ids(ChatFilter.favorites), [3]));
+  });
+
+  group('HomeMapper', () {
+    test('maps consultants with categories and categories with consultants', () {
+      final dashboard = HomeMapper.fromJson({
+        'consultants': [
+          {
+            'cnslt_id': 1,
+            'cnslt_name': 'محمد عمر البان',
+            'cnslt_image': 'img1.jpg',
+            'cnslt_experience_year': 16,
+            'cnslt_rate': '4.7',
+            'cnslt_count': 332,
+            'categories': [
+              {'cat_no': 1, 'cat_name': 'تسويقية'},
+            ],
+          },
+        ],
+        'categories': [
+          {
+            'cat_no': 1,
+            'cat_name': 'تسويقية',
+            'cat_dscr': '',
+            'group_id': 1,
+            'consultants': [
+              {
+                'cnslt_id': 1,
+                'cnslt_name': 'محمد عمر البان',
+                'cnslt_image': 'img1.jpg',
+                'cnslt_specialization': 'مدرب واستشاري في ريادة الأعمال',
+                'cnslt_experience_year': 16,
+              },
+            ],
+          },
+        ],
+      });
+
+      expect(dashboard.consultants.single.categories.single.id, 1);
+      final linkedConsultant = dashboard.categories.single.consultants.single;
+      expect(linkedConsultant.id, 1);
+      expect(linkedConsultant.rating, 4.7);
+      expect(linkedConsultant.consultationCount, 332);
+      expect(linkedConsultant.categories.single.id, 1);
+    });
   });
 }

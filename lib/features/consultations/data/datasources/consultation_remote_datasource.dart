@@ -169,7 +169,7 @@ class ConsultationRemoteDataSourceImpl implements ConsultationRemoteDataSource {
       'qst_required_img': 0,
       'qst_close': 0,
       'qst_reject': 0,
-      'qst_consultant': 0,
+      'qst_consultant': c.consultantId,
     };
     if (c.imageFilePaths.isEmpty) {
       fields['qst_img'] = '';

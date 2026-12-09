@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:naseh_digital/features/advisors/domain/entities/consultant.dart';
 
 class Category extends Equatable {
   const Category({
@@ -6,6 +7,7 @@ class Category extends Equatable {
     required this.name,
     this.description = '',
     this.groupId,
+    this.consultants = const [],
   });
 
   final int id;
@@ -15,8 +17,11 @@ class Category extends Equatable {
   /// Linked evaluation group that must be uploaded before asking in this category.
   final int? groupId;
 
+  /// Consultants linked to this category.
+  final List<Consultant> consultants;
+
   @override
-  List<Object?> get props => [id, name, description, groupId];
+  List<Object?> get props => [id, name, description, groupId, consultants];
 }
 
 /// Used when the server returns no categories.

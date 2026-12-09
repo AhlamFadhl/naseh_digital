@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:naseh_digital/features/consultations/domain/entities/category.dart';
 
 class Consultant extends Equatable {
   const Consultant({
@@ -11,6 +12,7 @@ class Consultant extends Equatable {
     this.experienceYears = '',
     this.rating = 0,
     this.consultationCount = 0,
+    this.categories = const [],
   });
 
   final int id;
@@ -22,6 +24,7 @@ class Consultant extends Equatable {
   final String experienceYears;
   final double rating;
   final int consultationCount;
+  final List<Category> categories;
 
   @override
   List<Object?> get props => [
@@ -34,5 +37,6 @@ class Consultant extends Equatable {
         experienceYears,
         rating,
         consultationCount,
+        categories,
       ];
 }

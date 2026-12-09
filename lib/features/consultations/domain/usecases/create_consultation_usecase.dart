@@ -15,6 +15,7 @@ class CreateConsultationUseCase {
     required Category category,
     required String title,
     required String content,
+    int consultantId = 0,
     List<String> imageFilePaths = const [],
   }) {
     final userId = _session.currentUserId;
@@ -27,6 +28,7 @@ class CreateConsultationUseCase {
         categoryId: category.id,
         title: title,
         content: content,
+        consultantId: consultantId,
         imageFilePaths: imageFilePaths,
       ),
     );

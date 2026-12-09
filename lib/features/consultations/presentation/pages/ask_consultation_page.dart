@@ -7,37 +7,55 @@ import 'package:flutter_svg/svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:naseh_digital/app/router/route_names.dart';
 import 'package:naseh_digital/core/di/injection_container.dart';
+import 'package:naseh_digital/core/network/image_url.dart';
 import 'package:naseh_digital/core/services/media_picker_service.dart';
 import 'package:naseh_digital/core/storage/session_manager.dart';
 import 'package:naseh_digital/core/utils/toast_service.dart';
 import 'package:naseh_digital/core/utils/validators.dart';
+import 'package:naseh_digital/features/advisors/domain/entities/consultant.dart';
 import 'package:naseh_digital/features/consultations/domain/entities/category.dart';
 import 'package:naseh_digital/features/consultations/presentation/cubits/ask_consultation_cubit.dart';
 import 'package:naseh_digital/features/consultations/presentation/cubits/ask_consultation_state.dart';
 import 'package:naseh_digital/core/theme/app_images.dart';
 import 'package:naseh_digital/core/widgets/my_button.dart';
+import 'package:naseh_digital/core/widgets/my_image.dart';
 import 'package:naseh_digital/core/widgets/my_text.dart';
 import 'package:naseh_digital/core/widgets/inputs/text_fields.dart';
 import 'package:naseh_digital/core/theme/app_colors.dart';
 
-class AskConsultationPage extends StatelessWidget {
-  const AskConsultationPage({super.key, required this.category});
+/// Route arguments passed to [AskConsultationPage].
+class AskConsultationArgs {
+  const AskConsultationArgs({required this.category, this.consultant});
 
   final Category category;
+  final Consultant? consultant;
+}
+
+class AskConsultationPage extends StatelessWidget {
+  const AskConsultationPage({
+    super.key,
+    required this.category,
+    this.consultant,
+  });
+
+  final Category category;
+  final Consultant? consultant;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => sl<AskConsultationCubit>(param1: category),
-      child: _AskConsultationView(category: category),
+      create:
+          (_) => sl<AskConsultationCubit>(param1: category, param2: consultant),
+      child: _AskConsultationView(category: category, consultant: consultant),
     );
   }
 }
 
 class _AskConsultationView extends StatefulWidget {
-  const _AskConsultationView({required this.category});
+  const _AskConsultationView({required this.category, this.consultant});
 
   final Category category;
+  final Consultant? consultant;
 
   @override
   State<_AskConsultationView> createState() => _AskConsultationViewState();
@@ -60,13 +78,14 @@ class _AskConsultationViewState extends State<_AskConsultationView> {
     return BlocConsumer<AskConsultationCubit, AskConsultationState>(
       listenWhen: (p, c) => p.status != c.status,
       listener: _onStateChanged,
-      builder: (context, state) => Scaffold(
-        appBar: _buildAppBar(context),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Form(key: _formKey, child: _buildForm(context, state)),
-        ),
-      ),
+      builder:
+          (context, state) => Scaffold(
+            appBar: _buildAppBar(context),
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Form(key: _formKey, child: _buildForm(context, state)),
+            ),
+          ),
     );
   }
 
@@ -102,6 +121,10 @@ class _AskConsultationViewState extends State<_AskConsultationView> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _CategoryBanner(category: widget.category),
+        if (widget.consultant != null) ...[
+          const SizedBox(height: 12),
+          _SelectedConsultantBanner(consultant: widget.consultant!),
+        ],
         const SizedBox(height: 20),
         MyTextFormFieldWithLabel(
           controller: _titleController,
@@ -191,6 +214,61 @@ class _CategoryBanner extends StatelessWidget {
   }
 }
 
+class _SelectedConsultantBanner extends StatelessWidget {
+  const _SelectedConsultantBanner({required this.consultant});
+
+  final Consultant consultant;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: selectColor.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: MyImage(
+              height: 44,
+              width: 44,
+              url: resolveImageUrl(consultant.image),
+              fit: BoxFit.cover,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const MyText(
+                  'المستشار المختار',
+                  fontSize: 11,
+                  color: profileTextColor,
+                ),
+                MyText(
+                  consultant.name,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: primaryColor,
+                ),
+                if (consultant.specialization.isNotEmpty)
+                  MyText(
+                    consultant.specialization,
+                    fontSize: 11,
+                    color: profileTextColor,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _AttachmentsSection extends StatelessWidget {
   const _AttachmentsSection({
     required this.paths,
@@ -212,9 +290,10 @@ class _AttachmentsSection extends StatelessWidget {
         Expanded(child: _imageTile(0)),
         const SizedBox(width: 17),
         Expanded(
-          child: paths.length > 1
-              ? _imageTile(1)
-              : _addTile(context, _addMoreContent()),
+          child:
+              paths.length > 1
+                  ? _imageTile(1)
+                  : _addTile(context, _addMoreContent()),
         ),
       ],
     );
@@ -297,26 +376,27 @@ class _AttachmentsSection extends StatelessWidget {
     showModalBottomSheet(
       backgroundColor: Colors.white,
       context: context,
-      builder: (sheetContext) => Container(
-        padding: const EdgeInsets.all(20),
-        height: 140,
-        child: Row(
-          children: [
-            _sourceOption(
-              sheetContext,
-              icon: AppImages.camera,
-              label: 'التقاط صورة',
-              source: MediaSource.camera,
+      builder:
+          (sheetContext) => Container(
+            padding: const EdgeInsets.all(20),
+            height: 140,
+            child: Row(
+              children: [
+                _sourceOption(
+                  sheetContext,
+                  icon: AppImages.camera,
+                  label: 'التقاط صورة',
+                  source: MediaSource.camera,
+                ),
+                _sourceOption(
+                  sheetContext,
+                  icon: AppImages.attachment,
+                  label: 'تحميل ملف',
+                  source: MediaSource.gallery,
+                ),
+              ],
             ),
-            _sourceOption(
-              sheetContext,
-              icon: AppImages.attachment,
-              label: 'تحميل ملف',
-              source: MediaSource.gallery,
-            ),
-          ],
-        ),
-      ),
+          ),
     );
   }
 

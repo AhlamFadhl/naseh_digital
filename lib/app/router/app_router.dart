@@ -20,6 +20,7 @@ import 'package:naseh_digital/features/consultations/domain/entities/category.da
 import 'package:naseh_digital/features/consultations/domain/entities/consultation.dart';
 import 'package:naseh_digital/features/consultations/presentation/pages/ask_consultation_page.dart';
 import 'package:naseh_digital/features/consultations/presentation/pages/categories_page.dart';
+import 'package:naseh_digital/features/consultations/presentation/pages/category_consultants_page.dart';
 import 'package:naseh_digital/features/consultations/presentation/pages/chat_details_page.dart';
 import 'package:naseh_digital/features/consultations/presentation/pages/chats_list_page.dart';
 import 'package:naseh_digital/features/consultations/presentation/pages/consultation_sent_page.dart';
@@ -86,10 +87,6 @@ abstract final class AppRouter {
           _route(
             RouteNames.advisors,
             (c, s) => AdvisorsPage(consultants: s.extra as List<Consultant>),
-          ),
-          _route(
-            RouteNames.advisorDetails,
-            (c, s) => AdvisorDetailsPage(consultant: s.extra as Consultant),
           ),
           _route(RouteNames.notification, (c, s) => const NotificationsPage()),
         ]),
@@ -163,13 +160,27 @@ abstract final class AppRouter {
 
   static List<GoRoute> _fullScreenRoutes() => [
     _route(
+      RouteNames.advisorDetails,
+      (c, s) => AdvisorDetailsPage(consultant: s.extra as Consultant),
+    ),
+    _route(
       RouteNames.categories,
       (c, s) => CategoriesPage(categories: _extraAs<List<Category>>(s)),
     ),
     _route(
-      RouteNames.askConsultation,
-      (c, s) => AskConsultationPage(category: s.extra as Category),
+      RouteNames.categoryConsultants,
+      (c, s) => CategoryConsultantsPage(category: s.extra as Category),
     ),
+    _route(RouteNames.askConsultation, (c, s) {
+      final extra = s.extra;
+      if (extra is AskConsultationArgs) {
+        return AskConsultationPage(
+          category: extra.category,
+          consultant: extra.consultant,
+        );
+      }
+      return AskConsultationPage(category: extra as Category);
+    }),
     _route(RouteNames.sentQuestion, (c, s) => const ConsultationSentPage()),
     _route(
       RouteNames.chat,

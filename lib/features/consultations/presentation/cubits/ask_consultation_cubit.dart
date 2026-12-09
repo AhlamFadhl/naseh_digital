@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:naseh_digital/core/services/media_picker_service.dart';
+import 'package:naseh_digital/features/advisors/domain/entities/consultant.dart';
 import 'package:naseh_digital/features/consultations/domain/entities/category.dart';
 import 'package:naseh_digital/features/consultations/domain/usecases/create_consultation_usecase.dart';
 import 'package:naseh_digital/features/consultations/presentation/cubits/ask_consultation_state.dart';
@@ -7,14 +8,17 @@ import 'package:naseh_digital/features/consultations/presentation/cubits/ask_con
 class AskConsultationCubit extends Cubit<AskConsultationState> {
   AskConsultationCubit({
     required Category category,
+    Consultant? consultant,
     required CreateConsultationUseCase createConsultation,
     required MediaPickerService mediaPicker,
   })  : _category = category,
+        _consultant = consultant,
         _createConsultation = createConsultation,
         _mediaPicker = mediaPicker,
         super(const AskConsultationState());
 
   final Category _category;
+  final Consultant? _consultant;
   final CreateConsultationUseCase _createConsultation;
   final MediaPickerService _mediaPicker;
 
@@ -38,6 +42,7 @@ class AskConsultationCubit extends Cubit<AskConsultationState> {
       category: _category,
       title: title,
       content: content,
+      consultantId: _consultant?.id ?? 0,
       imageFilePaths: state.attachments,
     );
     emit(result.fold(

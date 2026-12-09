@@ -4,6 +4,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:naseh_digital/core/error/app_failure.dart';
 import 'package:naseh_digital/core/result/result.dart';
 import 'package:naseh_digital/core/services/media_picker_service.dart';
+import 'package:naseh_digital/features/advisors/domain/entities/consultant.dart';
 import 'package:naseh_digital/features/consultations/domain/entities/category.dart';
 import 'package:naseh_digital/features/consultations/domain/entities/consultation.dart';
 import 'package:naseh_digital/features/consultations/domain/strategies/chat_filter_strategy.dart';
@@ -146,9 +147,32 @@ void main() {
             category: category,
             title: 't',
             content: 'c',
+            consultantId: 0,
             imageFilePaths: const [],
           )).thenAnswer((_) async => const Success(null)),
       build: build,
+      act: (cubit) => cubit.submit(title: 't', content: 'c'),
+      expect: () => [
+        const AskConsultationState(status: AskStatus.sending),
+        const AskConsultationState(status: AskStatus.sent),
+      ],
+    );
+
+    blocTest<AskConsultationCubit, AskConsultationState>(
+      'submit forwards selected consultant id',
+      setUp: () => when(() => create(
+            category: category,
+            title: 't',
+            content: 'c',
+            consultantId: 5,
+            imageFilePaths: const [],
+          )).thenAnswer((_) async => const Success(null)),
+      build: () => AskConsultationCubit(
+        category: category,
+        consultant: const Consultant(id: 5, name: 'Dr Ali', image: ''),
+        createConsultation: create,
+        mediaPicker: picker,
+      ),
       act: (cubit) => cubit.submit(title: 't', content: 'c'),
       expect: () => [
         const AskConsultationState(status: AskStatus.sending),
@@ -162,6 +186,7 @@ void main() {
             category: any(named: 'category'),
             title: any(named: 'title'),
             content: any(named: 'content'),
+            consultantId: any(named: 'consultantId'),
             imageFilePaths: any(named: 'imageFilePaths'),
           )).thenAnswer((_) async => const FailureResult(NetworkFailure())),
       build: build,

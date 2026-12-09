@@ -84,6 +84,7 @@ class NewConsultation extends Equatable {
     required this.categoryId,
     required this.title,
     required this.content,
+    this.consultantId = 0,
     this.imageFilePaths = const [],
   });
 
@@ -91,9 +92,10 @@ class NewConsultation extends Equatable {
   final int categoryId;
   final String title;
   final String content;
+  final int consultantId;
   final List<String> imageFilePaths;
 
   @override
   List<Object?> get props =>
-      [userId, categoryId, title, content, imageFilePaths];
+      [userId, categoryId, title, content, consultantId, imageFilePaths];
 }

@@ -60,7 +60,10 @@ class CategoryCard extends StatelessWidget {
       evaluationCubit: evaluationCubit,
       isFullyEvaluated: isFullyEvaluated,
     )) {
-      context.pushNamed(RouteNames.askConsultation, extra: category);
+      final route = category.consultants.isNotEmpty
+          ? RouteNames.categoryConsultants
+          : RouteNames.askConsultation;
+      context.pushNamed(route, extra: category);
       return;
     }
 

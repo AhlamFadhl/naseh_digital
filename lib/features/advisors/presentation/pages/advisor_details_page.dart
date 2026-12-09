@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:naseh_digital/core/network/image_url.dart';
 import 'package:naseh_digital/features/advisors/domain/entities/consultant.dart';
 import 'package:naseh_digital/features/advisors/presentation/widgets/advisor_stat_card.dart';
+import 'package:naseh_digital/features/consultations/domain/entities/category.dart';
 import 'package:naseh_digital/core/theme/app_images.dart';
 import 'package:naseh_digital/core/widgets/gradiant.dart';
 import 'package:naseh_digital/core/widgets/my_image.dart';
@@ -35,6 +36,10 @@ class AdvisorDetailsPage extends StatelessWidget {
                   _Section(title: 'نبذه مختصرة', body: consultant.description),
                   if (consultant.qualifications.isNotEmpty)
                     _QualificationsSection(items: consultant.qualifications),
+                  if (consultant.categories.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _CategoriesSection(categories: consultant.categories),
+                  ],
                 ],
               ),
             ),
@@ -205,6 +210,49 @@ class _QualificationRow extends StatelessWidget {
           CircleAvatar(radius: 3, backgroundColor: textColor),
           const SizedBox(width: 8),
           Expanded(child: MyText(text, color: profileTextColor)),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoriesSection extends StatelessWidget {
+  const _CategoriesSection({required this.categories});
+
+  final List<Category> categories;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          MyText('مجالات الاستشارة', fontSize: 16, fontWeight: FontWeight.bold),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final category in categories)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selectColor,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: MyText(
+                    category.name,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: primaryColor,
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );

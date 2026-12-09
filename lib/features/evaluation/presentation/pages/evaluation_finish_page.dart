@@ -55,10 +55,10 @@ class EvaluationFinishPage extends StatelessWidget {
       case EvaluationEventKind.openConsultation:
         final category = event.category;
         if (category != null) {
-          context.pushReplacementNamed(
-            RouteNames.askConsultation,
-            extra: category,
-          );
+          final route = category.consultants.isNotEmpty
+              ? RouteNames.categoryConsultants
+              : RouteNames.askConsultation;
+          context.pushReplacementNamed(route, extra: category);
         }
       case EvaluationEventKind.groupSubmitted:
         if (sl.isRegistered<ToastService>()) {
